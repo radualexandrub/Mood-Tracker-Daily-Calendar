@@ -22,7 +22,7 @@
 
   /* Moods: slightly desaturated. They do not follow the accent colour. */
   --mood-angry: hsl(2 58% 52%);
-  --mood-sad: hsl(26 74% 54%);
+  --mood-sad: hsl(210 28% 42%);
   --mood-neutral: hsl(46 78% 50%);
   --mood-happy: hsl(135 40% 42%);
   --mood-tint: 26%; /* how much of the mood colour tints a calendar cell */
@@ -54,7 +54,7 @@
   --surface-header: hsl(var(--hue-primary) 14% 20%);
   --surface-overlay: rgb(255 255 255 / 0.12);
   --mood-angry: hsl(2 50% 56%);
-  --mood-sad: hsl(26 62% 54%);
+  --mood-sad: hsl(210 28% 62%);
   --mood-neutral: hsl(46 64% 52%);
   --mood-happy: hsl(135 36% 48%);
   --mood-tint: 24%;

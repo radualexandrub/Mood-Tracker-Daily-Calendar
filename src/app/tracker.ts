@@ -4,8 +4,8 @@ export type Mood = 'angry' | 'sad' | 'neutral' | 'happy';
 
 /** Available moods and their display labels. */
 export const MOODS: { id: Mood; label: string }[] = [
-  { id: 'angry', label: 'Angry' },
   { id: 'sad', label: 'Sad' },
+  { id: 'angry', label: 'Angry' },
   { id: 'neutral', label: 'Neutral' },
   { id: 'happy', label: 'Happy' },
 ];
@@ -35,8 +35,8 @@ export const TASK_COLORS: { id: TaskColor; label: string }[] = [
 
 /** Predefined day themes. Edit this list to change the choices shown in the day dialog. */
 export const THEMES: string[] = [
-  'Work', 'Clean', 'Outside', 'Shopping', 'Groceries',
-  'Productive', 'Movies', 'Games', 'Cook', 'Bake',
+  'Work', 'Productive', 'Clean', 'Outside', 'Groceries',
+  'Shopping', 'Cook', 'Bake', 'Exercise', 'Games', 'Movies', 'Social',
 ];
 
 /** Maximum number of themes and tasks allowed on one day. */
