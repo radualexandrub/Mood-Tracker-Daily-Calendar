@@ -172,9 +172,9 @@ export function parseImport(text: string): ParsedImport {
   };
 }
 
-/** Merges imported years into the current store and returns counts for the status message. */
+/** Merges imported years, optionally limiting overwrite cleanup to a zero-based month. */
 export function mergeEntries(
-  current: Record<string, DayEntry>, years: ImportedYear[], mode: ImportMode,
+  current: Record<string, DayEntry>, years: ImportedYear[], mode: ImportMode, month?: number,
 ): ImportSummary {
   const entries = { ...current };
   let added = 0;
@@ -186,7 +186,8 @@ export function mergeEntries(
     const touchedYears = new Set(years.map(year => year.year));
     const importedDates = new Set(years.flatMap(year => Object.keys(year.days)));
     for (const iso of Object.keys(current)) {
-      if (touchedYears.has(Number(iso.slice(0, 4))) && !importedDates.has(iso)) {
+      const inScope = month === undefined || Number(iso.slice(5, 7)) === month + 1;
+      if (inScope && touchedYears.has(Number(iso.slice(0, 4))) && !importedDates.has(iso)) {
         delete entries[iso];
         removed++;
       }

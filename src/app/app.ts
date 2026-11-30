@@ -25,9 +25,16 @@ const ENTRIES_KEY = 'mood-tracker-entries';
 const YEAR_KEY = 'mood-tracker-selected-year';
 const CSV_SEPARATOR = ',';
 const SHARE_YEAR_PARAM = 'y';
+const SHARE_MONTH_PARAM = 'm';
 const SHARE_DAY_PARAM = 'd';
 const SHARE_SEPARATOR = '_';
 const SHARE_URL_WARN_LENGTH = 2000;
+const SHARE_URL_LIMIT_LENGTH = 7500;
+
+interface SharedImport {
+  parsed: ParsedImport;
+  month: number | null;
+}
 
 /** Add `_`-based URL encoding: 
  * Replace "_" with " " and trim leading/trailing whitespace */
@@ -49,9 +56,18 @@ function encodeSharedDay(iso: string, entry: DayEntry): string {
   return fields.join(SHARE_SEPARATOR);
 }
 /** Parses and validates shared URL values using the same import validator as JSON files */
-function parseShareParams(params: URLSearchParams): ParsedImport {
+function parseShareParams(params: URLSearchParams): SharedImport {
   const yearParam = params.get(SHARE_YEAR_PARAM);
   const year = yearParam ? Number(yearParam) : null;
+  const monthParam = params.get(SHARE_MONTH_PARAM);
+  let month: number | null = null;
+  if (monthParam !== null) {
+    const parsedMonth = Number(monthParam);
+    if (!Number.isInteger(parsedMonth) || parsedMonth < 1 || parsedMonth > 12) {
+      throw new ImportError('The link contains an invalid month.');
+    }
+    month = parsedMonth - 1;
+  }
   const entries: Record<string, DayEntry> = {};
 
   for (const value of params.getAll(SHARE_DAY_PARAM)) {
@@ -62,6 +78,7 @@ function parseShareParams(params: URLSearchParams): ParsedImport {
     if (/^\d{2}-\d{2}$/.test(date) && year) iso = `${year}-${date}`;
     if (!ISO_DATE.test(iso)) continue;
     if (year && Number(iso.slice(0, 4)) !== year) continue;
+    if (month !== null && Number(iso.slice(5, 7)) !== month + 1) continue;
 
     const themes = [theme1, theme2, theme3].map(shareField).filter(Boolean);
     const tasks = [task1, task2, task3].map(raw => {
@@ -77,16 +94,20 @@ function parseShareParams(params: URLSearchParams): ParsedImport {
   }
 
   if (!Object.keys(entries).length) throw new ImportError('The link contains no valid days.');
-  return parseImport(JSON.stringify({
-    appId: EXPORT_APP_ID,
-    version: EXPORT_VERSION,
-    entries,
-  }));
+  return {
+    parsed: parseImport(JSON.stringify({
+      appId: EXPORT_APP_ID,
+      version: EXPORT_VERSION,
+      entries,
+    })),
+    month,
+  };
 }
 /** Removes all share parameters after the link has been read once. */
 function stripShareParams(): void {
   const url = new URL(location.href);
   url.searchParams.delete(SHARE_YEAR_PARAM);
+  url.searchParams.delete(SHARE_MONTH_PARAM);
   url.searchParams.delete(SHARE_DAY_PARAM);
   history.replaceState(history.state, '', url);
 }
@@ -219,6 +240,7 @@ export class App implements AfterViewInit {
   readonly minYear = MIN_YEAR;
   readonly maxYear = MAX_YEAR;
   readonly weekdayHeaders = WEEKDAY_HEADERS;
+  readonly shareMonths = MONTHS;
   /** ISO date used to highlight today's cell in the calendar. */
   readonly todayIso = toIso(new Date());
   /** Currently displayed year; changing it rebuilds the derived calendar signals */
@@ -237,16 +259,19 @@ export class App implements AfterViewInit {
   readonly showBackToTop = signal(false);
   readonly importStatus = signal('');
   // The shared import is only read once at startup, then cleared after the user imports it or closes the dialog
-  readonly sharedImport = signal<ParsedImport | null>(null);
+  readonly sharedImport = signal<SharedImport | null>(null);
   readonly shareVisible = signal(false);
   readonly shareStatus = signal('');
+  readonly shareMonth = signal(new Date().getMonth());
   readonly shareUrl = computed(() => {
     const params = new URLSearchParams();
     const year = this.year();
+    const month = this.shareMonth();
     params.set(SHARE_YEAR_PARAM, String(year));
+    params.set(SHARE_MONTH_PARAM, String(month + 1));
     let found = false;
-    for (const [iso, entry] of Object.entries(this.entries())) {
-      if (iso.startsWith(`${year}-`)) {
+    for (const [iso, entry] of Object.entries(this.entries()).sort(([a], [b]) => a.localeCompare(b))) {
+      if (iso.startsWith(`${year}-${pad(month + 1)}`)) {
         params.append(SHARE_DAY_PARAM, encodeSharedDay(iso, entry));
         found = true;
       }
@@ -411,23 +436,33 @@ export class App implements AfterViewInit {
     if (!shared) return;
     const ref = this.dialog.open<ImportDialogResult, ImportDialogData>(
       ImportDialog,
-      modalConfig<ImportDialogData>({ shared }),
+      modalConfig<ImportDialogData>({ shared: shared.parsed, sharedMonth: shared.month }),
     );
     ref.closed.subscribe(result => {
       if (!result) return;
       this.bulkResult.set(null);
-      const summary = mergeEntries(this.entries(), result.years, result.mode);
+      const summary = mergeEntries(this.entries(), result.years, result.mode, result.sharedMonth);
       this.entries.set(summary.entries);
       this.importStatus.set(importMessage(summary, result.mode, result.skipped));
       this.sharedImport.set(null);
     });
   }
 
+  /** Selects which month to include in a share link. */
+  selectShareMonth(event: Event): void {
+    if (!(event.target instanceof HTMLSelectElement)) return;
+    const month = Number(event.target.value);
+    if (Number.isInteger(month) && month >= 0 && month < MONTHS.length) {
+      this.shareMonth.set(month);
+      this.shareStatus.set('');
+    }
+  }
+
   /** Shows the current-year URL and attempts to copy it to the clipboard */
   async generateShareLink(): Promise<void> {
     this.shareVisible.set(true);
     if (!this.shareUrl()) {
-      this.shareStatus.set('No logged days found in the selected year.');
+      this.shareStatus.set(`No logged days found in ${MONTHS[this.shareMonth()]} ${this.year()}.`);
       return;
     }
     await this.copyShareLink();
@@ -444,6 +479,9 @@ export class App implements AfterViewInit {
     }
     if (url.length > SHARE_URL_WARN_LENGTH) {
       message += ` Warning: this link has ${url.length} characters and some apps may shorten or truncate it.`;
+    }
+    if (url.length > SHARE_URL_LIMIT_LENGTH) {
+      message += ' This URL is close to common server limits and may not open; use JSON Export/Import for this month instead.';
     }
     this.shareStatus.set(message);
   }

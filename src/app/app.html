@@ -126,7 +126,15 @@
 
   <section class="export share">
     <h2>Share logged days by URL</h2>
-    <p class="hint">Generate a link containing every logged day in {{ year() }} and open it on another device to preview and import it.</p>
+    <p class="hint">Choose a month to generate a link containing its logged days in {{ year() }}. Open it on another device to preview and import.</p>
+    <label class="share-month">
+      Month
+      <select [value]="shareMonth()" (change)="selectShareMonth($event)">
+        @for (month of shareMonths; track month; let i = $index) {
+          <option [value]="i">{{ month }}</option>
+        }
+      </select>
+    </label>
     <div class="actions">
       <button type="button" (click)="generateShareLink()">Generate link</button>
       @if (shareVisible() && shareUrl()) {

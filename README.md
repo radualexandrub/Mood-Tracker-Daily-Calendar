@@ -16,7 +16,7 @@ Built with Angular 20 and Angular CDK (dialog). Node.js version 24.
 - **Edit in a dialog**: clicking a day (or pressing Enter / Space on it) opens a dialog. Save stores the day; Cancel, Escape and X close it without changes. Saving a day with nothing selected removes it.
 - **Bulk edit days**: Ctrl/⌘ + click selects days, Shift + click selects a range. The floating bar lets you add, replace or remove themes and optionally set a mood on all selected days, with Undo.
 - **Import from JSON**: Add/Concatenate mode keeps existing days, while Overwrite replaces the years found in the file and leaves other years untouched.
-- **Share the selected year by URL**: The share section creates a link containing the logged moods, themes, tasks and task colors for the currently selected year. The link is copied automatically when browser clipboard access is available, and is also shown for manual copying. This is useful to quickly import the data to any other of your devices.
+- **Share a month by URL**: Choose a month in the share section to create a shorter link containing its logged moods, themes, tasks and task colors for the currently selected year. The link is copied automatically when browser clipboard access is available, and is also shown for manual copying.
 - **Clear a day**: the small X in a calendar cell deletes the mood, themes and tasks of that day.
 - **Continuous year calendar**: one scrollable grid of Monday-to-Sunday weeks, with no gaps in the day numbering when a month ends. Months alternate between two slightly different backgrounds, the first and last day of each month carry a small label, and the weekday header stays pinned while you scroll.
 - **Month banners**: each month starts with a banner showing how many days are logged and how many days had each mood.
@@ -73,13 +73,13 @@ Use the **JSON Export** or **CSV Export** buttons below the calendar to download
 
 <br/>
 
-## Sharing a year's data by URL
+## Sharing a month's data by URL
 
-Choose a year, then use **Share logged days by URL**. The generated link contains only that selected year's logged-day data, in its URL parameters. Opening the link shows an import preview and lets you either add/concatenate the shared days or overwrite the shared year.
+Choose a year and month, then use **Share logged days by URL**. The generated link contains only the logged days from that month. Opening the link shows an import preview and lets you either add/concatenate the shared days or overwrite that month. Other months and years are left untouched when overwriting a shared month.
 
 **Privacy Notice:** the URL can contain mood labels, themes and task text, so it should be treated like the data itself. Anyone who receives or sees the link may be able to read it. Messaging apps, chat histories and browser histories may keep or preview the URL. Do not share it publicly or in a messaging app unless you are comfortable sharing every listed day and label. The app removes these share parameters from the browser address bar after it reads the link, but that does not remove copies that may already have been sent or saved.
 
-This feature is most useful to quickly share your data between your trusted devices (e.g. from your laptop to your phone) - e.g. via using Apple's or Google's own Notes taking app.
+Sharing one month at a time helps keep links shorter and is useful for moving data between your trusted devices (for example, through a notes app).
 
 <br/>
 

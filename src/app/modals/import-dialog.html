@@ -10,7 +10,13 @@
     <label class="option">
       <input type="radio" name="importMode" value="overwrite"
              [checked]="importMode() === 'overwrite'" (change)="setMode('overwrite')">
-      <span><strong>Overwrite</strong>: replaces all days of every year found in the file. Other years stay untouched.</span>
+      <span><strong>Overwrite</strong>:
+        @if (data?.sharedMonth !== null && data?.sharedMonth !== undefined) {
+          replaces the shared month. Other months and years stay untouched.
+        } @else {
+          replaces all days of every year found in the file. Other years stay untouched.
+        }
+      </span>
     </label>
   </fieldset>
 

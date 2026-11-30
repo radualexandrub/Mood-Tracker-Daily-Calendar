@@ -388,6 +388,23 @@ table {
   outline: 3px solid var(--user);
   outline-offset: 2px;
 }
+/* Dropdown for selecting the month to be shared via URL */
+.share-month {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.share-month select {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-control);
+  color: var(--text);
+  font: inherit;
+}
 .banner {
   display: flex;
   flex-wrap: wrap;

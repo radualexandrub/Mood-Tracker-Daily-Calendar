@@ -7,10 +7,12 @@ import { ImportError, ImportMode, MAX_IMPORT_BYTES, ParsedImport, parseImport } 
 /** Returned by Import only; Cancel, X and Escape close without a value. */
 export interface ImportDialogResult extends ParsedImport {
   mode: ImportMode;
+  sharedMonth?: number;
 }
 
 export interface ImportDialogData {
   shared?: ParsedImport;
+  sharedMonth?: number | null;
 }
 
 @Component({
@@ -66,7 +68,11 @@ export class ImportDialog {
       this.error.set(this.error() || 'Choose a JSON file exported by this app.');
       return;
     }
-    this.dialogRef.close({ ...parsed, mode: this.importMode() });
+    this.dialogRef.close({
+      ...parsed,
+      mode: this.importMode(),
+      sharedMonth: this.data?.sharedMonth ?? undefined,
+    });
   }
 
   cancel(): void {
