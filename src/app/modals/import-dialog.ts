@@ -1,5 +1,5 @@
 // src/app/modals/import-dialog.ts: Dialog for importing JSON exported by this app
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Component, inject, signal } from '@angular/core';
 import { Modal } from './modal';
 import { ImportError, ImportMode, MAX_IMPORT_BYTES, ParsedImport, parseImport } from '../tracker';
@@ -7,6 +7,10 @@ import { ImportError, ImportMode, MAX_IMPORT_BYTES, ParsedImport, parseImport } 
 /** Returned by Import only; Cancel, X and Escape close without a value. */
 export interface ImportDialogResult extends ParsedImport {
   mode: ImportMode;
+}
+
+export interface ImportDialogData {
+  shared?: ParsedImport;
 }
 
 @Component({
@@ -17,11 +21,22 @@ export interface ImportDialogResult extends ParsedImport {
 })
 export class ImportDialog {
   private readonly dialogRef = inject<DialogRef<ImportDialogResult>>(DialogRef);
+  readonly data = inject<ImportDialogData | null>(DIALOG_DATA, { optional: true });
 
   readonly importMode = signal<ImportMode>('add');
-  readonly parsed = signal<ParsedImport | null>(null);
+  readonly parsed = signal<ParsedImport | null>(this.data?.shared ?? null);
   readonly fileName = signal('');
   readonly error = signal('');
+  readonly sharedPreview = this.data?.shared?.years.map(year => ({
+    year: year.year,
+    count: Object.keys(year.days).length,
+    rows: Object.entries(year.days).sort(([a], [b]) => a.localeCompare(b)).map(([iso, entry]) => ({
+      iso,
+      mood: entry.mood,
+      themes: entry.themes,
+      tasks: entry.tasks.map(task => task.text),
+    })),
+  })) ?? [];
 
   setMode(mode: ImportMode): void {
     this.importMode.set(mode);

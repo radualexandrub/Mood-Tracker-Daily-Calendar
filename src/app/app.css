@@ -354,6 +354,25 @@ table {
   color: var(--primary);
   font-size: 0.9rem;
 }
+/* Share URL code block for displaying the shared link */
+.share-url {
+  display: block;
+  max-height: 6.5rem;
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-control);
+  color: var(--text);
+  font: 0.8rem/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.share-url:focus-visible {
+  outline: 3px solid var(--user);
+  outline-offset: 2px;
+}
 .banner {
   display: flex;
   flex-wrap: wrap;

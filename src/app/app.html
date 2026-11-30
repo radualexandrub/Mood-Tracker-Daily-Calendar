@@ -120,6 +120,23 @@
       <p class="status" role="status">{{ importStatus() }}</p>
     }
   </section>
+
+  <section class="export share">
+    <h2>Share logged days by URL</h2>
+    <p class="hint">Generate a link containing every logged day in {{ year() }} and open it on another device to preview and import it.</p>
+    <div class="actions">
+      <button type="button" (click)="generateShareLink()">Generate link</button>
+      @if (shareVisible() && shareUrl()) {
+        <button type="button" (click)="copyShareLink()">Copy link</button>
+      }
+    </div>
+    @if (shareVisible() && shareUrl()) {
+      <code class="share-url" tabindex="0" aria-label="Share link">{{ shareUrl() }}</code>
+    }
+    @if (shareStatus()) {
+      <p class="status" role="status">{{ shareStatus() }}</p>
+    }
+  </section>
 </main>
 
 <app-footer></app-footer>

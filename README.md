@@ -15,6 +15,7 @@ Built with Angular 20 and Angular CDK (dialog). Node.js version 24.
 - **Up to 3 tasks per day**: free text of at most 64 characters, one line per task in the cell. Each task has a text color: default, green or red.
 - **Edit in a dialog**: clicking a day (or pressing Enter / Space on it) opens a dialog. Save stores the day; Cancel, Escape and X close it without changes. Saving a day with nothing selected removes it.
 - **Import from JSON**: Add/Concatenate mode keeps existing days, while Overwrite replaces the years found in the file and leaves other years untouched.
+- **Share the selected year by URL**: The share section creates a link containing the logged moods, themes, tasks and task colors for the currently selected year. The link is copied automatically when browser clipboard access is available, and is also shown for manual copying. This is useful to quickly import the data to any other of your devices.
 - **Clear a day**: the small X in a calendar cell deletes the mood, themes and tasks of that day.
 - **Continuous year calendar**: one scrollable grid of Monday-to-Sunday weeks, with no gaps in the day numbering when a month ends. Months alternate between two slightly different backgrounds, the first and last day of each month carry a small label, and the weekday header stays pinned while you scroll.
 - **Month banners**: each month starts with a banner showing how many days are logged and how many days had each mood.
@@ -68,6 +69,16 @@ Everything is kept in one `localStorage` key, `mood-tracker-entries`, as JSON ke
 Everything that enters the store goes through `normalizeEntry()` in `src/app/tracker.ts`, which drops unknown moods and colors, trims and shortens text, and caps the lists. JSON exports wrap `entries` with an `appId` and `version`; imports are validated by `parseImport()` before they can be merged into the store.
 
 Use the **JSON Export** or **CSV Export** buttons below the calendar to download all saved days across all years. JSON exports include the `appId`, format `version`, and date-keyed `entries`; CSV exports use one row per day with the themes and up to three tasks (including their colors). Export filenames include the app ID and the date of download.
+
+<br/>
+
+## Sharing a year's data by URL
+
+Choose a year, then use **Share logged days by URL**. The generated link contains only that selected year's logged-day data, in its URL parameters. Opening the link shows an import preview and lets you either add/concatenate the shared days or overwrite the shared year.
+
+**Privacy Notice:** the URL can contain mood labels, themes and task text, so it should be treated like the data itself. Anyone who receives or sees the link may be able to read it. Messaging apps, chat histories and browser histories may keep or preview the URL. Do not share it publicly or in a messaging app unless you are comfortable sharing every listed day and label. The app removes these share parameters from the browser address bar after it reads the link, but that does not remove copies that may already have been sent or saved.
+
+This feature is most useful to quickly share your data between your trusted devices (e.g. from your laptop to your phone) - e.g. via using Apple's or Google's own Notes taking app.
 
 <br/>
 

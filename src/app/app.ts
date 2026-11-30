@@ -3,12 +3,13 @@ import { Dialog } from '@angular/cdk/dialog';
 import { AfterViewInit, Component, ElementRef, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { DayDialog, DayDialogData } from './modals/day-dialog';
 import { Footer } from './footer';
-import { ImportDialog, ImportDialogResult } from './modals/import-dialog';
+import { ImportDialog, ImportDialogData, ImportDialogResult } from './modals/import-dialog';
 import { modalConfig } from './modals/modal';
 import { MoodFace } from './mood-face';
 import {
   DayEntry, EXPORT_APP_ID, EXPORT_VERSION, ISO_DATE, ImportMode, ImportSummary, MAX_TASKS, MAX_THEMES,
   MAX_YEAR, MIN_YEAR, MOODS, Mood, Task, mergeEntries, normalizeEntry,
+  ImportError, ParsedImport, parseImport,
 } from './tracker';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
@@ -22,6 +23,72 @@ const WEEKDAY_HEADERS = [
 const ENTRIES_KEY = 'mood-tracker-entries';
 const YEAR_KEY = 'mood-tracker-selected-year';
 const CSV_SEPARATOR = ',';
+const SHARE_YEAR_PARAM = 'y';
+const SHARE_DAY_PARAM = 'd';
+const SHARE_SEPARATOR = '_';
+const SHARE_URL_WARN_LENGTH = 2000;
+
+/** Add `_`-based URL encoding: 
+ * Replace "_" with " " and trim leading/trailing whitespace */
+function shareField(value: string): string {
+  return value.replace(/_/g, ' ').trim();
+}
+/** Builds one URL value in the fixed order: date_mood_themes_tasks */
+function encodeSharedDay(iso: string, entry: DayEntry): string {
+  const themes = [...entry.themes];
+  while (themes.length < MAX_THEMES) themes.push('');
+  const tasks = [...entry.tasks];
+  while (tasks.length < MAX_TASKS) tasks.push({ text: '', color: 'default' });
+  const fields = [
+    iso,
+    entry.mood ?? '',
+    ...themes.map(shareField),
+    ...tasks.map(task => task.text ? `${shareField(task.text)}~${task.color}` : ''),
+  ];
+  return fields.join(SHARE_SEPARATOR);
+}
+/** Parses and validates shared URL values using the same import validator as JSON files */
+function parseShareParams(params: URLSearchParams): ParsedImport {
+  const yearParam = params.get(SHARE_YEAR_PARAM);
+  const year = yearParam ? Number(yearParam) : null;
+  const entries: Record<string, DayEntry> = {};
+
+  for (const value of params.getAll(SHARE_DAY_PARAM)) {
+    const fields = value.split(SHARE_SEPARATOR);
+    if (fields.length !== 8) continue;
+    const [date, mood, theme1, theme2, theme3, task1, task2, task3] = fields;
+    let iso = date;
+    if (/^\d{2}-\d{2}$/.test(date) && year) iso = `${year}-${date}`;
+    if (!ISO_DATE.test(iso)) continue;
+    if (year && Number(iso.slice(0, 4)) !== year) continue;
+
+    const themes = [theme1, theme2, theme3].map(shareField).filter(Boolean);
+    const tasks = [task1, task2, task3].map(raw => {
+      const separator = raw.indexOf('~');
+      const text = shareField(separator >= 0 ? raw.slice(0, separator) : raw);
+      const color = separator >= 0 ? raw.slice(separator + 1) : 'default';
+      return text ? { text, color } : null;
+    }).filter((task): task is { text: string; color: 'default' | 'green' | 'red' } =>
+      task !== null);
+
+    const entry = normalizeEntry({ mood: mood || null, themes, tasks });
+    if (entry) entries[iso] = entry;
+  }
+
+  if (!Object.keys(entries).length) throw new ImportError('The link contains no valid days.');
+  return parseImport(JSON.stringify({
+    appId: EXPORT_APP_ID,
+    version: EXPORT_VERSION,
+    entries,
+  }));
+}
+/** Removes all share parameters after the link has been read once. */
+function stripShareParams(): void {
+  const url = new URL(location.href);
+  url.searchParams.delete(SHARE_YEAR_PARAM);
+  url.searchParams.delete(SHARE_DAY_PARAM);
+  history.replaceState(history.state, '', url);
+}
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const toIso = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -136,6 +203,27 @@ export class App implements AfterViewInit {
   private readonly entries = signal<Record<string, DayEntry>>(loadEntries());
   readonly showBackToTop = signal(false);
   readonly importStatus = signal('');
+  // The shared import is only read once at startup, then cleared after the user imports it or closes the dialog
+  readonly sharedImport = signal<ParsedImport | null>(null);
+  readonly shareVisible = signal(false);
+  readonly shareStatus = signal('');
+  readonly shareUrl = computed(() => {
+    const params = new URLSearchParams();
+    const year = this.year();
+    params.set(SHARE_YEAR_PARAM, String(year));
+    let found = false;
+    for (const [iso, entry] of Object.entries(this.entries())) {
+      if (iso.startsWith(`${year}-`)) {
+        params.append(SHARE_DAY_PARAM, encodeSharedDay(iso, entry));
+        found = true;
+      }
+    }
+    if (!found) return '';
+    const url = new URL(location.href);
+    url.search = params.toString().replace(/\+/g, '%20');
+    url.hash = '';
+    return url.toString();
+  });
 
   /** Logged days and mood counts for all 12 months */
   readonly months = computed<MonthStat[]>(() => {
@@ -208,6 +296,7 @@ export class App implements AfterViewInit {
   });
 
   constructor() {
+    this.loadSharedFromUrl();
     // Persist each signal independently so changing the view year does not rewrite day entries.
     effect(() => {
       try {
@@ -268,6 +357,60 @@ export class App implements AfterViewInit {
       this.entries.set(summary.entries);
       this.importStatus.set(importMessage(summary, result.mode, result.skipped));
     });
+  }
+
+  /** Reads a shared link once at startup, then removes its parameters from the address bar */
+  private loadSharedFromUrl(): void {
+    const params = new URLSearchParams(location.search);
+    if (!params.has(SHARE_DAY_PARAM)) return;
+    try {
+      this.sharedImport.set(parseShareParams(params));
+    } catch (error) {
+      this.importStatus.set(error instanceof ImportError ? error.message : 'The shared link could not be read.');
+    }
+    stripShareParams();
+  }
+
+  /** Opens the existing import dialog with the shared preview instead of a file input */
+  private openSharedImport(): void {
+    const shared = this.sharedImport();
+    if (!shared) return;
+    const ref = this.dialog.open<ImportDialogResult, ImportDialogData>(
+      ImportDialog,
+      modalConfig<ImportDialogData>({ shared }),
+    );
+    ref.closed.subscribe(result => {
+      if (!result) return;
+      const summary = mergeEntries(this.entries(), result.years, result.mode);
+      this.entries.set(summary.entries);
+      this.importStatus.set(importMessage(summary, result.mode, result.skipped));
+      this.sharedImport.set(null);
+    });
+  }
+
+  /** Shows the current-year URL and attempts to copy it to the clipboard */
+  async generateShareLink(): Promise<void> {
+    this.shareVisible.set(true);
+    if (!this.shareUrl()) {
+      this.shareStatus.set('No logged days found in the selected year.');
+      return;
+    }
+    await this.copyShareLink();
+  }
+
+  async copyShareLink(): Promise<void> {
+    const url = this.shareUrl();
+    let message: string;
+    try {
+      await navigator.clipboard.writeText(url);
+      message = 'Link copied to the clipboard. Beware where and how you share it, as it contains all your logged days for the selected year.';
+    } catch {
+      message = 'Could not copy automatically. Select the link below and copy it manually.';
+    }
+    if (url.length > SHARE_URL_WARN_LENGTH) {
+      message += ` Warning: this link has ${url.length} characters and some apps may shorten or truncate it.`;
+    }
+    this.shareStatus.set(message);
   }
 
   private exportFilename(extension: 'json' | 'csv'): string {
@@ -367,6 +510,7 @@ export class App implements AfterViewInit {
 
   /** Keeps the sticky weekday header just below the sticky top bar, whatever height it has */
   ngAfterViewInit(): void {
+    this.openSharedImport();
     const bar = this.host.nativeElement.querySelector<HTMLElement>('.top-bar');
     if (!bar || typeof ResizeObserver === 'undefined') return;
     new ResizeObserver(() => this.host.nativeElement.style.setProperty('--bar-h', bar.offsetHeight + 'px')).observe(bar);

@@ -1,5 +1,5 @@
 <!-- src/app/modals/import-dialog.html: Import mode, file picker, and validation status -->
-<app-modal heading="Import from JSON" (closed)="cancel()">
+<app-modal [heading]="data?.shared ? 'Import from share link' : 'Import from JSON'" (closed)="cancel()">
   <fieldset class="field">
     <legend><strong>Import mode</strong></legend>
     <label class="option">
@@ -15,8 +15,25 @@
   </fieldset>
 
   <div class="field">
-    <label for="import-file">JSON file</label>
-    <input id="import-file" type="file" accept="application/json,.json" (change)="onFileChange($event)">
+    @if (data?.shared; as shared) {
+      <!-- List of shared logged days in dialog modal when URL params are present -->
+      <div class="shared-preview" tabindex="0" aria-label="Days received from the link">
+        @for (year of sharedPreview; track year.year) {
+          <h3>{{ year.year }}: {{ year.count }} {{ year.count === 1 ? 'day' : 'days' }}</h3>
+          <ul>
+            @for (day of year.rows; track day.iso) {
+              <li>
+                <span>{{ day.iso }}</span>
+                <span>{{ day.mood ?? 'No mood' }}@if (day.themes.length) { · {{ day.themes.join(', ') }}}@if (day.tasks.length) { · {{ day.tasks.join(', ') }}}</span>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    } @else {
+      <label for="import-file">JSON file</label>
+      <input id="import-file" type="file" accept="application/json,.json" (change)="onFileChange($event)">
+    }
     @if (parsed(); as result) {
       <p class="ok" role="status">
         Found {{ result.valid }} valid {{ result.valid === 1 ? 'day' : 'days' }} in {{ result.years.length }}
