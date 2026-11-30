@@ -4,11 +4,12 @@ import { AfterViewInit, Component, ElementRef, HostListener, computed, effect, i
 import { DayDialog, DayDialogData } from './modals/day-dialog';
 import { Footer } from './footer';
 import { ImportDialog, ImportDialogData, ImportDialogResult } from './modals/import-dialog';
+import { BulkDialog, BulkDialogData, BulkThemeResult } from './modals/bulk-dialog';
 import { modalConfig } from './modals/modal';
 import { MoodFace } from './mood-face';
 import {
-  DayEntry, EXPORT_APP_ID, EXPORT_VERSION, ISO_DATE, ImportMode, ImportSummary, MAX_TASKS, MAX_THEMES,
-  MAX_YEAR, MIN_YEAR, MOODS, Mood, Task, mergeEntries, normalizeEntry,
+  BulkOutcome, DayEntry, EXPORT_APP_ID, EXPORT_VERSION, ISO_DATE, ImportMode, ImportSummary, MAX_TASKS,
+  MAX_THEMES, MAX_YEAR, MIN_YEAR, MOODS, Mood, Task, applyBulkThemes, mergeEntries, normalizeEntry,
   ImportError, ParsedImport, parseImport,
 } from './tracker';
 
@@ -92,6 +93,10 @@ function stripShareParams(): void {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const toIso = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+const parse = (iso: string) => {
+  const [year, month, day] = iso.split('-').map(Number);
+  return new Date(year, month - 1, day);
+};
 const isWeekend = (date: Date) => date.getDay() === 0 || date.getDay() === 6;
 const shortMonth = (m: number) => MONTHS[m].slice(0, 3);
 
@@ -176,6 +181,15 @@ function describe(entry?: DayEntry): string {
     .join(' · ');
 }
 
+/** One-line result shown in the floating bar after a bulk edit */
+function bulkMessage(outcome: BulkOutcome, result: BulkThemeResult): string {
+  const verb = { add: 'Themes added to', replace: 'Themes replaced on', remove: 'Themes removed from' }[result.mode];
+  let text = `${verb} ${days(outcome.updated)}`;
+  if (outcome.unchanged) text += `, ${days(outcome.unchanged)} already up to date`;
+  if (outcome.limited) text += `, ${days(outcome.limited)} reached the ${MAX_THEMES}-theme limit`;
+  return text + '.';
+}
+
 @Component({
   selector: 'app-root',
   imports: [Footer, MoodFace],
@@ -198,6 +212,12 @@ export class App implements AfterViewInit {
   readonly year = signal(initialYearSelected());
   readonly canGoBack = computed(() => this.year() > MIN_YEAR);
   readonly canGoForward = computed(() => this.year() < MAX_YEAR);
+  /** Selected with Ctrl/⌘ + click or Shift + click */
+  readonly selected = signal<ReadonlySet<string>>(new Set());
+  readonly selectedCount = computed(() => this.selected().size);
+  /** Previous data is retained for one-step undo after a bulk edit. */
+  readonly bulkResult = signal<{ message: string; previous: Record<string, DayEntry> } | null>(null);
+  private anchor: string | null = null;
 
   /** Single source of truth for all saved days; every write is normalized before updating it */
   private readonly entries = signal<Record<string, DayEntry>>(loadEntries());
@@ -353,6 +373,7 @@ export class App implements AfterViewInit {
     const ref = this.dialog.open<ImportDialogResult, null>(ImportDialog, modalConfig<null>(null));
     ref.closed.subscribe(result => {
       if (!result) return;
+      this.bulkResult.set(null);
       const summary = mergeEntries(this.entries(), result.years, result.mode);
       this.entries.set(summary.entries);
       this.importStatus.set(importMessage(summary, result.mode, result.skipped));
@@ -381,6 +402,7 @@ export class App implements AfterViewInit {
     );
     ref.closed.subscribe(result => {
       if (!result) return;
+      this.bulkResult.set(null);
       const summary = mergeEntries(this.entries(), result.years, result.mode);
       this.entries.set(summary.entries);
       this.importStatus.set(importMessage(summary, result.mode, result.skipped));
@@ -432,7 +454,10 @@ export class App implements AfterViewInit {
   /** Moves the selected year by the requested amount while respecting the supported bounds */
   changeYear(delta: number): void {
     const year = this.year() + delta;
-    if (year >= MIN_YEAR && year <= MAX_YEAR) this.year.set(year);
+    if (year >= MIN_YEAR && year <= MAX_YEAR && year !== this.year()) {
+      this.clearSelection();
+      this.year.set(year);
+    }
   }
 
   /** Selects a supported whole year from the year input, restoring the current year if invalid. */
@@ -441,6 +466,7 @@ export class App implements AfterViewInit {
     const input = event.target;
     const year = input.valueAsNumber;
     if (Number.isInteger(year) && year >= MIN_YEAR && year <= MAX_YEAR) {
+      if (year !== this.year()) this.clearSelection();
       this.year.set(year);
     } else {
       input.value = String(this.year());
@@ -459,15 +485,82 @@ export class App implements AfterViewInit {
     });
   }
 
+  /** Plain click opens the day. Ctrl/⌘ toggles it; 
+   * Shift extends the current range */
+  onCellClick(cell: Cell, event: MouseEvent): void {
+    if (!cell.inYear) return;
+    if (event.shiftKey) return this.selectRange(cell.iso);
+    if (event.ctrlKey || event.metaKey) return this.toggleSelected(cell.iso);
+    if (this.selected().size) return this.clearSelection();
+    this.openDay(cell);
+  }
+  toggleSelected(iso: string): void {
+    this.bulkResult.set(null);
+    const next = new Set(this.selected());
+    if (next.delete(iso)) {
+      // The day was already selected.
+    } else {
+      next.add(iso);
+    }
+    this.selected.set(next);
+    this.anchor = iso;
+  }
+  /** Adds every day from the anchor (or clicked day) through the clicked day. */
+  selectRange(iso: string): void {
+    this.bulkResult.set(null);
+    const [from, to] = [this.anchor ?? iso, iso].sort();
+    const next = new Set(this.selected());
+    for (const date = parse(from); toIso(date) <= to; date.setDate(date.getDate() + 1)) {
+      next.add(toIso(date));
+    }
+    this.selected.set(next);
+    this.anchor ??= iso;
+  }
+  clearSelection(): void {
+    this.selected.set(new Set());
+    this.anchor = null;
+    this.bulkResult.set(null);
+  }
+  @HostListener('window:keydown.escape', ['$event'])
+  onEscape(event: KeyboardEvent): void {
+    if (!event.defaultPrevented && this.dialog.openDialogs.length === 0) this.clearSelection();
+  }
+  /** Opens the bulk dialog for selected days. Only Apply returns a result. */
+  openBulkThemes(): void {
+    const count = this.selected().size;
+    if (!count) return;
+    const ref = this.dialog.open<BulkThemeResult, BulkDialogData>(
+      BulkDialog, modalConfig<BulkDialogData>({ count }));
+    ref.closed.subscribe(result => {
+      if (!result) return;
+      const previous = this.entries();
+      const outcome = applyBulkThemes(previous, [...this.selected()], result.themes, result.mode);
+      this.entries.set(outcome.entries);
+      this.clearSelection();
+      this.bulkResult.set({ message: bulkMessage(outcome, result), previous });
+    });
+  }
+  undoBulk(): void {
+    const result = this.bulkResult();
+    if (!result) return;
+    this.entries.set(result.previous);
+    this.bulkResult.set(null);
+  }
+  dismissBulk(): void {
+    this.bulkResult.set(null);
+  }
+
   /** Keyboard access: Enter or Space on a focused day opens it, but not on the delete button inside it */
   onCellKey(cell: Cell, event: Event): void {
     if (event.target !== event.currentTarget) return;
     event.preventDefault();
+    if (event instanceof KeyboardEvent && (event.ctrlKey || event.metaKey)) return this.toggleSelected(cell.iso);
     this.openDay(cell);
   }
 
   /** Stores the day, or deletes it when nothing is left (no mood, no themes, no tasks) */
   private saveDay(iso: string, value: DayEntry | null): void {
+    this.bulkResult.set(null);
     const entry = normalizeEntry(value);
     this.entries.update(all => {
       const next = { ...all };

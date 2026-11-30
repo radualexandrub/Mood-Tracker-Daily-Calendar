@@ -273,6 +273,21 @@ table {
     box-shadow: inset 0 0 0 2px var(--primary);
   }
 }
+/* Bulk selection: selected days get a thick border and a checkmark in the corner */
+.cal td.selected,
+.cal td.selected:hover {
+  box-shadow: inset 0 0 0 3px var(--primary);
+}
+.cal td.selected::after {
+  content: '✓';
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  z-index: 2;
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
 
 /* Mood face: large, faint, centered behind the text of the day */
 .cal .face {
@@ -394,6 +409,62 @@ table {
   width: 1.2rem;
   height: 1.2rem;
   color: var(--mood);
+}
+
+/* Floating bulk edit bar, bottom left (back to top is bottom right) */
+.bulk-bar {
+  position: fixed;
+  bottom: 1.25rem;
+  left: 1.25rem;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  max-width: calc(100vw - 6.5rem);
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  background: var(--navbar-background);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
+  color: var(--font-opposite-color);
+  font-size: 0.9rem;
+}
+.bulk-bar button {
+  display: inline-grid;
+  place-items: center;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid rgb(255 255 255 / 0.5);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+}
+.bulk-bar button.strong {
+  border-color: transparent;
+  background: var(--font-opposite-color);
+  color: var(--primary);
+  font-weight: 600;
+}
+.bulk-bar button:hover {
+  filter: brightness(0.92);
+}
+.bulk-bar button svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2.5;
+}
+
+/* Keyboard/mouse tip: hidden on touch devices */
+.pc-hint {
+  display: none;
+  color: var(--muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  .pc-hint {
+    display: inline;
+  }
 }
 
 .cal .remove-day {

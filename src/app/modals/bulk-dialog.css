@@ -1,0 +1,95 @@
+/* src/app/modals/bulk-dialog.css: Styles for the bulk theme editor */
+:host {
+  display: block;
+}
+
+.field {
+  margin: 1rem 0 0;
+  padding: 0;
+  border: 0;
+}
+legend {
+  margin-bottom: 0.5rem;
+  color: var(--primary);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.option {
+  display: flex;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+}
+.option input {
+  flex: none;
+  margin-top: 0.3rem;
+  accent-color: var(--primary);
+}
+h3 {
+  margin: 0 0 0.5rem;
+  color: var(--primary);
+  font-size: 0.95rem;
+}
+.count {
+  margin-left: 0.35rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+.themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.chip {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-control);
+  color: var(--text);
+  font-size: 0.85rem;
+}
+.chip:hover:not(:disabled) {
+  background: var(--primary-soft);
+}
+.chip.selected {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--font-opposite-color);
+}
+.chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.warn {
+  margin: 0.6rem 0 0;
+  color: var(--danger);
+  font-size: 0.9rem;
+}
+
+.primary,
+.secondary {
+  padding: 0.5rem 1.2rem;
+  border-radius: 6px;
+}
+.primary {
+  border: 0;
+  background: var(--primary);
+  color: var(--font-opposite-color);
+}
+.primary:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+.primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  filter: none;
+}
+.secondary {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+.secondary:hover {
+  background: var(--surface-control);
+}

@@ -1,0 +1,35 @@
+<!-- src/app/modals/bulk-dialog.html: Action and themes for bulk editing -->
+<app-modal [heading]="heading" (closed)="cancel()">
+  <fieldset class="field">
+    <legend>Action</legend>
+    <label class="option">
+      <input type="radio" name="bulkMode" value="add" [checked]="mode() === 'add'" (change)="setMode('add')">
+      <span><strong>Add</strong>: keeps each day's current themes and adds the chosen ones (max {{ maxThemes }} per day).</span>
+    </label>
+    <label class="option">
+      <input type="radio" name="bulkMode" value="replace" [checked]="mode() === 'replace'" (change)="setMode('replace')">
+      <span><strong>Replace</strong>: sets exactly the chosen themes on every selected day.</span>
+    </label>
+    <label class="option">
+      <input type="radio" name="bulkMode" value="remove" [checked]="mode() === 'remove'" (change)="setMode('remove')">
+      <span><strong>Remove</strong>: takes the chosen themes off the selected days and keeps the others.</span>
+    </label>
+  </fieldset>
+
+  <section class="field">
+    <h3 id="bulk-themes-heading">Themes <span class="count">{{ themes().length }}/{{ maxThemes }}</span></h3>
+    <div class="themes" role="group" aria-labelledby="bulk-themes-heading">
+      @for (t of themeOptions; track t) {
+        <button type="button" class="chip" [class.selected]="themes().includes(t)"
+                [attr.aria-pressed]="themes().includes(t)" [disabled]="isThemeDisabled(t)"
+                (click)="toggleTheme(t)">{{ t }}</button>
+      }
+    </div>
+    @if (mode() === 'replace' && !themes().length) {
+      <p class="warn" role="status">No theme chosen: this will clear the themes of all selected days.</p>
+    }
+  </section>
+
+  <button modal-actions type="button" class="secondary" (click)="cancel()">Cancel</button>
+  <button modal-actions type="button" class="primary" [disabled]="!canSubmit()" (click)="submit()">Apply</button>
+</app-modal>

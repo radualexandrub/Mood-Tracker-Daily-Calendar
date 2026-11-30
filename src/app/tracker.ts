@@ -207,3 +207,52 @@ export function mergeEntries(
 
   return { entries, added, replaced, removed, unchanged };
 }
+
+// ---------- Bulk edit ----------
+export type BulkThemeMode = 'add' | 'replace' | 'remove';
+export interface BulkOutcome {
+  entries: Record<string, DayEntry>;
+  updated: number;
+  unchanged: number;
+  limited: number;
+}
+/** Applies themes to selected days without changing their moods or tasks */
+export function applyBulkThemes(
+  current: Record<string, DayEntry>, isos: string[], themes: string[], mode: BulkThemeMode,
+): BulkOutcome {
+  const entries = { ...current };
+  let updated = 0;
+  let unchanged = 0;
+  let limited = 0;
+
+  for (const iso of isos) {
+    const existing = current[iso];
+    const old = existing?.themes ?? [];
+    let next: string[];
+    if (mode === 'replace') {
+      next = themes;
+    } else if (mode === 'remove') {
+      next = old.filter(theme => !themes.includes(theme));
+    } else {
+      next = [...old, ...themes.filter(theme => !old.includes(theme))];
+      if (next.length > MAX_THEMES) {
+        limited++;
+        next = next.slice(0, MAX_THEMES);
+      }
+    }
+
+    const entry = normalizeEntry({
+      mood: existing?.mood ?? null,
+      tasks: existing?.tasks ?? [],
+      themes: next,
+    });
+    if (JSON.stringify(entry?.themes ?? []) === JSON.stringify(old)) {
+      unchanged++;
+      continue;
+    }
+    updated++;
+    if (entry) entries[iso] = entry;
+    else delete entries[iso];
+  }
+  return { entries, updated, unchanged, limited };
+}

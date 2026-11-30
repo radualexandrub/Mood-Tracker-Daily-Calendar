@@ -28,6 +28,9 @@
   <p class="summary">
     Click a day to set its mood, up to {{ maxThemes }} themes and up to {{ maxTasks }} tasks.
   </p>
+  <p class="summary">
+    <span class="pc-hint">Tip: Ctrl/⌘ + click selects several days and Shift + click selects a range, then edit their themes in bulk.</span>
+  </p>
 
   <h2>Calendar {{ year() }}</h2>
   <nav class="months-nav" aria-label="Jump to month">
@@ -74,10 +77,10 @@
             <tr>
               @for (c of row.cells ?? []; track c.iso) {
                 <td [class.weekend]="c.weekend" [class.odd]="c.odd" [class.out]="!c.inYear"
-                    [class.today]="c.iso === todayIso"
+                    [class.today]="c.iso === todayIso" [class.selected]="selected().has(c.iso)"
                     [class.clickable]="c.inYear" [attr.data-mood]="c.mood"
                     [attr.tabindex]="c.inYear ? 0 : null" [title]="c.title"
-                    (click)="openDay(c)" (keydown.enter)="onCellKey(c, $event)" (keydown.space)="onCellKey(c, $event)">
+                    (click)="onCellClick(c, $event)" (keydown.enter)="onCellKey(c, $event)" (keydown.space)="onCellKey(c, $event)">
                   @if (c.mood; as mood) {
                     <app-mood-face class="face" [mood]="mood" />
                   }
@@ -140,6 +143,24 @@
 </main>
 
 <app-footer></app-footer>
+
+@if (selectedCount() > 0) {
+  <div class="bulk-bar" role="region" aria-label="Bulk edit">
+    <span role="status">{{ selectedCount() }} {{ selectedCount() === 1 ? 'day' : 'days' }} selected</span>
+    <button type="button" class="strong" (click)="openBulkThemes()">Edit themes</button>
+    <button type="button" (click)="clearSelection()">Clear</button>
+  </div>
+} @else {
+  @if (bulkResult(); as result) {
+    <div class="bulk-bar" role="status">
+      <span>{{ result.message }}</span>
+      <button type="button" class="strong" (click)="undoBulk()">Undo</button>
+      <button type="button" aria-label="Dismiss" title="Dismiss" (click)="dismissBulk()">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+    </div>
+  }
+}
 
 @if (showBackToTop()) {
   <button class="back-to-top" type="button"

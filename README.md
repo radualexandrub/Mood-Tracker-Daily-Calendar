@@ -14,6 +14,7 @@ Built with Angular 20 and Angular CDK (dialog). Node.js version 24.
 - **Up to 3 themes per day**: chosen from a predefined list (Work, Clean, Outside, Shopping, ...) and shown in the cell separated by commas.
 - **Up to 3 tasks per day**: free text of at most 64 characters, one line per task in the cell. Each task has a text color: default, green or red.
 - **Edit in a dialog**: clicking a day (or pressing Enter / Space on it) opens a dialog. Save stores the day; Cancel, Escape and X close it without changes. Saving a day with nothing selected removes it.
+- **Bulk edit themes**: Ctrl/⌘ + click selects days, Shift + click selects a range. The floating bar lets you add, replace or remove themes on all selected days, with Undo.
 - **Import from JSON**: Add/Concatenate mode keeps existing days, while Overwrite replaces the years found in the file and leaves other years untouched.
 - **Share the selected year by URL**: The share section creates a link containing the logged moods, themes, tasks and task colors for the currently selected year. The link is copied automatically when browser clipboard access is available, and is also shown for manual copying. This is useful to quickly import the data to any other of your devices.
 - **Clear a day**: the small X in a calendar cell deletes the mood, themes and tasks of that day.
@@ -88,6 +89,7 @@ This feature is most useful to quickly share your data between your trusted devi
 - **Mood colors and tint**: change `--mood-angry`, `--mood-sad`, `--mood-neutral`, `--mood-happy`, `--mood-tint` (cell background strength) and `--mood-face-opacity` in `src/styles.css`. The dark theme has its own values.
 - **Task text colors**: change `--task-green` and `--task-red` in `src/styles.css`.
 - **Themes list**: edit `THEMES` in `src/app/tracker.ts`. Themes already saved on a day stay visible even if you remove them from the list.
+- **Bulk theme dialog**: `src/app/modals/bulk-dialog.*`.
 - **Limits**: `MAX_TASKS`, `MAX_THEMES`, `TASK_MAX_LENGTH` in `src/app/tracker.ts`. Note that the calendar styles are tuned for 3 tasks.
 - **Emoticons**: the eyebrow and mouth paths are in `FACES` in `src/app/mood-face.ts`.
 
