@@ -7,6 +7,7 @@ import { ImportDialog, ImportDialogData, ImportDialogResult } from './modals/imp
 import { BulkDialog, BulkDialogData, BulkEditResult } from './modals/bulk-dialog';
 import { modalConfig } from './modals/modal';
 import { MoodFace } from './mood-face';
+import { ThemeCountsTooltip } from './theme-counts-tooltip';
 import {
   BulkOutcome, DayEntry, EXPORT_APP_ID, EXPORT_VERSION, ISO_DATE, ImportMode, ImportSummary, MAX_TASKS,
   MAX_THEMES, MAX_YEAR, MIN_YEAR, MOODS, Mood, Task, applyBulkThemes, mergeEntries, normalizeEntry,
@@ -163,6 +164,7 @@ interface MonthStat {
   daysInMonth: number;
   logged: number; // days with something saved
   moods: Record<Mood, number>;
+  themes: Map<string, number>;
 }
 
 /**
@@ -226,7 +228,7 @@ function bulkMessage(outcome: BulkOutcome, result: BulkEditResult): string {
 
 @Component({
   selector: 'app-root',
-  imports: [Footer, MoodFace],
+  imports: [Footer, MoodFace, ThemeCountsTooltip],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -290,14 +292,16 @@ export class App implements AfterViewInit {
     return MONTHS.map((name, index) => {
       const daysInMonth = new Date(year, index + 1, 0).getDate();
       const moods: Record<Mood, number> = { angry: 0, sad: 0, neutral: 0, happy: 0 };
+      const themes = new Map<string, number>();
       let logged = 0;
       for (let day = 1; day <= daysInMonth; day++) {
         const entry = entries[toIso(new Date(year, index, day))];
         if (!entry) continue;
         logged++;
         if (entry.mood) moods[entry.mood]++;
+        for (const theme of entry.themes) themes.set(theme, (themes.get(theme) ?? 0) + 1);
       }
-      return { index, name, daysInMonth, logged, moods };
+      return { index, name, daysInMonth, logged, moods, themes };
     });
   });
   readonly daysInYear = computed(() => this.months().reduce((sum, m) => sum + m.daysInMonth, 0));

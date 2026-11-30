@@ -69,6 +69,7 @@
                         <app-mood-face [mood]="mood.id" /> {{ m.moods[mood.id] }}
                       </span>
                     }
+                    <app-theme-counts-tooltip [monthIndex]="m.index" [counts]="m.themes" />
                   </span>
                 </div>
               </td>

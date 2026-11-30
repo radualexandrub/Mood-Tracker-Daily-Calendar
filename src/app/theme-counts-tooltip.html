@@ -1,0 +1,24 @@
+<button type="button" class="theme-counts-trigger"
+        aria-label="Show theme counts"
+        [attr.aria-expanded]="isOpen()"
+        [attr.aria-controls]="isOpen() ? 'theme-counts-' + monthIndex() : null"
+        cdkOverlayOrigin #trigger="cdkOverlayOrigin"
+        (pointerdown)="onPointerDown($event)"
+        (pointerenter)="onPointerEnter($event)"
+        (pointerleave)="onPointerLeave($event)"
+        (click)="onClick($event)">
+  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5m0-8h.01" />
+  </svg>
+</button>
+
+<ng-template cdkConnectedOverlay
+             [cdkConnectedOverlayOrigin]="trigger"
+             [cdkConnectedOverlayOpen]="isOpen()"
+             [cdkConnectedOverlayPositions]="positions">
+  <div class="theme-counts-popup" role="tooltip" [id]="'theme-counts-' + monthIndex()"
+       (click)="$event.stopPropagation()">
+    {{ title() }}
+  </div>
+</ng-template>
