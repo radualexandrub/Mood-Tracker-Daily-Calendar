@@ -41,7 +41,7 @@ export const THEMES: string[] = [
 
 /** Maximum number of themes and tasks allowed on one day. */
 export const MAX_TASKS = 3;
-export const MAX_THEMES = 3;
+export const MAX_THEMES = 4;
 
 /** Maximum stored character lengths for task and theme text. */
 export const TASK_MAX_LENGTH = 64;

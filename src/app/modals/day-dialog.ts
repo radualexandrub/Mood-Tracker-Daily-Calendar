@@ -93,7 +93,7 @@ export class DayDialog {
     });
   }
 
-  /** Once 3 themes are chosen, the rest are disabled until one is unselected */
+  /** Once the 4 theme limit is reached, the rest are disabled until one is unselected */
   isThemeDisabled(theme: string): boolean {
     return !this.themes().includes(theme) && this.themes().length >= MAX_THEMES;
   }

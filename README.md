@@ -1,6 +1,6 @@
 # Mood Tracker & Daily Calendar
 
-A static Angular app that shows a continuous year calendar where you log, for every day, your mood, up to 3 themes and up to 3 short tasks. Click a day, fill in a dialog, and the calendar cell shows a mood-colored background, a faint emoticon, the themes and the tasks.
+A static Angular app that shows a continuous year calendar where you log, for every day, your mood, up to 4 themes and up to 3 short tasks. Click a day, fill in a dialog, and the calendar cell shows a mood-colored background, a faint emoticon, the themes and the tasks.
 
 There is no backend and no server-side dependency. The build output is plain HTML, CSS and JS, therefore it runs on any static host. The data is stored in browser's `localStorage` and never sent anywhere.
 
@@ -11,7 +11,7 @@ Built with Angular 20 and Angular CDK (dialog). Node.js version 24.
 ## Features
 
 - **Mood per day**: Angry (red), Sad (orange), Neutral (yellow) or Happy (green). The cell gets a soft tint of that color and a low-opacity emoticon (eyes, eyebrows, mouth) behind the day number.
-- **Up to 3 themes per day**: chosen from a predefined list (Work, Clean, Outside, Shopping, ...) and shown in the cell separated by commas.
+- **Up to 4 themes per day**: chosen from a predefined list (Work, Clean, Outside, Shopping, ...) and shown in the cell separated by commas.
 - **Up to 3 tasks per day**: free text of at most 64 characters, one line per task in the cell. Each task has a text color: default, green or red.
 - **Edit in a dialog**: clicking a day (or pressing Enter / Space on it) opens a dialog. Save stores the day; Cancel, Escape and X close it without changes. Saving a day with nothing selected removes it.
 - **Bulk edit days**: Ctrl/⌘ + click selects days, Shift + click selects a range. The floating bar lets you add, replace or remove themes and optionally set a mood on all selected days, with Undo.

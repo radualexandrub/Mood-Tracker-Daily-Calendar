@@ -15,6 +15,10 @@ export class ThemeCountsTooltip {
     [...this.counts().entries()]
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)));
+  readonly title = computed(() => {
+    const counts = this.themeCounts();
+    return counts.length ? counts.map(({ name, count }) => `${name} ${count}`).join(' · ') : 'No themes logged';
+  });
   readonly positions: ConnectedPosition[] = [
     { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 6 },
     { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -6 },
