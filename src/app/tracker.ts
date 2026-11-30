@@ -216,9 +216,9 @@ export interface BulkOutcome {
   unchanged: number;
   limited: number;
 }
-/** Applies themes to selected days without changing their moods or tasks */
+/** Applies themes and an optional mood to selected days without changing their tasks. */
 export function applyBulkThemes(
-  current: Record<string, DayEntry>, isos: string[], themes: string[], mode: BulkThemeMode,
+  current: Record<string, DayEntry>, isos: string[], themes: string[], mode: BulkThemeMode, mood?: Mood,
 ): BulkOutcome {
   const entries = { ...current };
   let updated = 0;
@@ -242,11 +242,13 @@ export function applyBulkThemes(
     }
 
     const entry = normalizeEntry({
-      mood: existing?.mood ?? null,
+      mood: mood ?? existing?.mood ?? null,
       tasks: existing?.tasks ?? [],
       themes: next,
     });
-    if (JSON.stringify(entry?.themes ?? []) === JSON.stringify(old)) {
+    const themesUnchanged = JSON.stringify(entry?.themes ?? []) === JSON.stringify(old);
+    const moodUnchanged = (entry?.mood ?? null) === (existing?.mood ?? null);
+    if (themesUnchanged && moodUnchanged) {
       unchanged++;
       continue;
     }

@@ -147,7 +147,7 @@
 @if (selectedCount() > 0) {
   <div class="bulk-bar" role="region" aria-label="Bulk edit">
     <span role="status">{{ selectedCount() }} {{ selectedCount() === 1 ? 'day' : 'days' }} selected</span>
-    <button type="button" class="strong" (click)="openBulkThemes()">Edit themes</button>
+    <button type="button" class="strong" (click)="openBulkThemes()">Bulk edit</button>
     <button type="button" (click)="clearSelection()">Clear</button>
   </div>
 } @else {

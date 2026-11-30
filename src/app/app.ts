@@ -4,7 +4,7 @@ import { AfterViewInit, Component, ElementRef, HostListener, computed, effect, i
 import { DayDialog, DayDialogData } from './modals/day-dialog';
 import { Footer } from './footer';
 import { ImportDialog, ImportDialogData, ImportDialogResult } from './modals/import-dialog';
-import { BulkDialog, BulkDialogData, BulkThemeResult } from './modals/bulk-dialog';
+import { BulkDialog, BulkDialogData, BulkEditResult } from './modals/bulk-dialog';
 import { modalConfig } from './modals/modal';
 import { MoodFace } from './mood-face';
 import {
@@ -182,11 +182,24 @@ function describe(entry?: DayEntry): string {
 }
 
 /** One-line result shown in the floating bar after a bulk edit */
-function bulkMessage(outcome: BulkOutcome, result: BulkThemeResult): string {
-  const verb = { add: 'Themes added to', replace: 'Themes replaced on', remove: 'Themes removed from' }[result.mode];
-  let text = `${verb} ${days(outcome.updated)}`;
-  if (outcome.unchanged) text += `, ${days(outcome.unchanged)} already up to date`;
-  if (outcome.limited) text += `, ${days(outcome.limited)} reached the ${MAX_THEMES}-theme limit`;
+function bulkMessage(outcome: BulkOutcome, result: BulkEditResult): string {
+  const actions: string[] = [];
+  if (result.themes.length || result.mode === 'replace') {
+    actions.push({
+      add: 'themes added',
+      replace: 'themes replaced',
+      remove: 'themes removed',
+    }[result.mode]);
+  }
+  if (result.mood) {
+    const label = MOODS.find(mood => mood.id === result.mood)?.label ?? result.mood;
+    actions.push(`mood set to ${label}`);
+  }
+
+  let text = outcome.updated ? `Updated ${days(outcome.updated)}` : 'No changes needed';
+  if (actions.length && outcome.updated) text += `: ${actions.join(' and ')}`;
+  if (outcome.unchanged) text += `; ${days(outcome.unchanged)} already up to date`;
+  if (outcome.limited) text += `; ${days(outcome.limited)} reached the ${MAX_THEMES}-theme limit`;
   return text + '.';
 }
 
@@ -529,12 +542,12 @@ export class App implements AfterViewInit {
   openBulkThemes(): void {
     const count = this.selected().size;
     if (!count) return;
-    const ref = this.dialog.open<BulkThemeResult, BulkDialogData>(
+    const ref = this.dialog.open<BulkEditResult, BulkDialogData>(
       BulkDialog, modalConfig<BulkDialogData>({ count }));
     ref.closed.subscribe(result => {
       if (!result) return;
       const previous = this.entries();
-      const outcome = applyBulkThemes(previous, [...this.selected()], result.themes, result.mode);
+      const outcome = applyBulkThemes(previous, [...this.selected()], result.themes, result.mode, result.mood);
       this.entries.set(outcome.entries);
       this.clearSelection();
       this.bulkResult.set({ message: bulkMessage(outcome, result), previous });

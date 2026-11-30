@@ -17,6 +17,21 @@
   </fieldset>
 
   <section class="field">
+    <h3 id="bulk-mood-heading">Mood <span class="optional">(optional)</span></h3>
+    <p class="mood-hint">Choose a mood to set it on every selected day. Leave unselected to keep existing moods.</p>
+    <div class="moods" role="group" aria-labelledby="bulk-mood-heading">
+      @for (m of moods; track m.id) {
+        <button type="button" class="mood-option" [attr.data-mood]="m.id"
+                [class.selected]="mood() === m.id" [attr.aria-pressed]="mood() === m.id"
+                (click)="toggleMood(m.id)">
+          <app-mood-face [mood]="m.id" />
+          <span>{{ m.label }}</span>
+        </button>
+      }
+    </div>
+  </section>
+
+  <section class="field">
     <h3 id="bulk-themes-heading">Themes <span class="count">{{ themes().length }}/{{ maxThemes }}</span></h3>
     <div class="themes" role="group" aria-labelledby="bulk-themes-heading">
       @for (t of themeOptions; track t) {
