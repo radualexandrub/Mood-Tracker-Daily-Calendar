@@ -172,6 +172,166 @@ export function parseImport(text: string): ParsedImport {
   };
 }
 
+/** Parses the app's spreadsheet-friendly CSV format. */
+export function parseCsvImport(text: string): ParsedImport {
+  const rows = parseCsvRows(text, detectCsvDelimiter(text));
+  const header = rows.shift()?.map(value => value.trim().replace(/^\uFEFF/, '').toLowerCase());
+  if (!header) throw new ImportError('The CSV file is empty.');
+
+  const columns = new Map<string, number>();
+  for (let i = 0; i < header.length; i++) {
+    if (header[i] && columns.has(header[i])) throw new ImportError(`The CSV has a duplicate "${header[i]}" column.`);
+    if (header[i]) columns.set(header[i], i);
+  }
+  const dateColumn = columns.get('date');
+  const moodColumn = columns.get('mood');
+  if (dateColumn === undefined || moodColumn === undefined) {
+    throw new ImportError('The CSV must have "date" and "mood" columns.');
+  }
+  const themeColumns = Array.from({ length: MAX_THEMES }, (_, i) => columns.get(`theme_${i + 1}`));
+  if (themeColumns.some(column => column === undefined)) {
+    throw new ImportError('The CSV must have "theme_1" to "theme_4" columns.');
+  }
+  const taskColumns = Array.from({ length: MAX_TASKS }, (_, i) => columns.get(`task_${i + 1}`));
+  if (taskColumns.some(column => column === undefined)) {
+    throw new ImportError('The CSV must have "task_1" to "task_3" columns.');
+  }
+
+  const byYear = new Map<number, Record<string, DayEntry>>();
+  let skipped = 0;
+  for (const row of rows) {
+    if (row.every(value => !value.trim())) continue;
+
+    const iso = parseCsvDate(csvValue(row, dateColumn));
+    if (!iso) {
+      skipped++;
+      continue;
+    }
+    const year = Number(iso.slice(0, 4));
+    if (!isRealDate(iso) || year < MIN_YEAR || year > MAX_YEAR) {
+      skipped++;
+      continue;
+    }
+
+    const themes = themeColumns.map(column => csvValue(row, column));
+    const tasks = taskColumns
+      .map(column => csvValue(row, column))
+      .filter(Boolean)
+      .map(text => ({ text, color: 'default' }));
+    const moodValue = csvValue(row, moodColumn).toLowerCase();
+    const mood = MOODS.find(item => item.id === moodValue || item.label.toLowerCase() === moodValue)?.id ?? null;
+    const entry = normalizeEntry({ mood, themes, tasks });
+    if (!entry) {
+      skipped++;
+      continue;
+    }
+
+    const days = byYear.get(year) ?? {};
+    days[iso] = entry;
+    byYear.set(year, days);
+  }
+
+  const years = [...byYear].map(([year, days]) => ({ year, days })).sort((a, b) => a.year - b.year);
+  const valid = years.reduce((sum, year) => sum + Object.keys(year.days).length, 0);
+  if (!valid) throw new ImportError('No valid days found in this CSV file. Check the date column and make sure it contains valid dates.');
+  return { years, valid, skipped };
+}
+
+/**
+ * Excel may save the exported ISO date `2026-12-01` as `01/12/2026`.
+ * Interpret ambiguous slash dates as day/month/year to preserve the same day
+ */
+function parseCsvDate(value: string): string | null {
+  if (ISO_DATE.test(value)) return value;
+  const match = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(value);
+  if (!match) return null;
+
+  const first = Number(match[1]);
+  const second = Number(match[2]);
+  const year = Number(match[3]);
+  const dayFirst = match[0].includes('.')
+    || first > 12
+    || (first <= 12 && second <= 12);
+  const month = dayFirst ? second : first;
+  const day = dayFirst ? first : second;
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function csvValue(row: string[], column: number | undefined): string {
+  if (column === undefined) return '';
+  const value = (row[column] ?? '').trim();
+  return /^'[\s]*[=+\-@]/.test(value) ? value.slice(1) : value;
+}
+
+function detectCsvDelimiter(text: string): ',' | ';' | '\t' {
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const counts = { ',': 0, ';': 0, '\t': 0 };
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (char === '"') {
+      if (quoted && text[i + 1] === '"') i++;
+      else quoted = !quoted;
+    } else if (!quoted && (char === '\r' || char === '\n')) {
+      break;
+    } else if (!quoted && char in counts) {
+      counts[char as keyof typeof counts]++;
+    }
+  }
+  return (Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0] || ',') as ',' | ';' | '\t';
+}
+
+function parseCsvRows(text: string, delimiter: ',' | ';' | '\t'): string[][] {
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let quoted = false;
+  let closedQuote = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (quoted) {
+      if (char === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          quoted = false;
+          closedQuote = true;
+        }
+      } else {
+        field += char;
+      }
+      continue;
+    }
+    if (char === delimiter || char === '\r' || char === '\n') {
+      row.push(field);
+      field = '';
+      closedQuote = false;
+      if (char === delimiter) continue;
+      rows.push(row);
+      row = [];
+      if (char === '\r' && text[i + 1] === '\n') i++;
+      continue;
+    }
+    if (char === '"' && !field && !closedQuote) {
+      quoted = true;
+      continue;
+    }
+    if (closedQuote || char === '"') throw new ImportError('The CSV contains invalid quoting.');
+    field += char;
+  }
+
+  if (quoted) throw new ImportError('The CSV contains an unclosed quoted field.');
+  if (field || row.length || closedQuote) {
+    row.push(field);
+    rows.push(row);
+  }
+  if (rows.length) rows[0][0] = rows[0][0].replace(/^\uFEFF/, '');
+  return rows;
+}
+
 /** Merges imported years, optionally limiting overwrite cleanup to a zero-based month. */
 export function mergeEntries(
   current: Record<string, DayEntry>, years: ImportedYear[], mode: ImportMode, month?: number,

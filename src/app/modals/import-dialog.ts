@@ -2,7 +2,9 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Component, inject, signal } from '@angular/core';
 import { Modal } from './modal';
-import { ImportError, ImportMode, MAX_IMPORT_BYTES, ParsedImport, parseImport } from '../tracker';
+import {
+  ImportError, ImportMode, MAX_IMPORT_BYTES, ParsedImport, parseCsvImport, parseImport,
+} from '../tracker';
 
 /** Returned by Import only; Cancel, X and Escape close without a value. */
 export interface ImportDialogResult extends ParsedImport {
@@ -56,7 +58,9 @@ export class ImportDialog {
       if (file.size > MAX_IMPORT_BYTES) {
         throw new ImportError(`The file is too large (maximum ${MAX_IMPORT_BYTES / 1024 / 1024} MB).`);
       }
-      this.parsed.set(parseImport(await file.text()));
+      const text = await file.text();
+      const isCsv = file.name.toLowerCase().endsWith('.csv') || file.type === 'text/csv';
+      this.parsed.set(isCsv ? parseCsvImport(text) : parseImport(text));
     } catch (error) {
       this.error.set(error instanceof ImportError ? error.message : 'The file could not be read.');
     }
@@ -65,7 +69,7 @@ export class ImportDialog {
   submit(): void {
     const parsed = this.parsed();
     if (!parsed) {
-      this.error.set(this.error() || 'Choose a JSON file exported by this app.');
+      this.error.set(this.error() || 'Choose a JSON or CSV file to import.');
       return;
     }
     this.dialogRef.close({

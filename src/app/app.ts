@@ -390,21 +390,19 @@ export class App implements AfterViewInit {
   }
 
   /** Downloads all saved days as a CSV 
-   * with one row per date and columns for each task. */
+   * with one row per date and a separate column for each theme and task. */
   exportCsv(): void {
-    const header = ['date', 'mood', 'themes'];
-    for (let i = 0; i < MAX_TASKS; i++) {
-      header.push(`task_${i + 1}_text`, `task_${i + 1}_color`);
-    }
+    const header = [
+      'date', 'mood',
+      ...Array.from({ length: MAX_THEMES }, (_, i) => `theme_${i + 1}`),
+      ...Array.from({ length: MAX_TASKS }, (_, i) => `task_${i + 1}`),
+    ];
     const rows = Object.entries(this.entries())
       .sort(([dateA], [dateB]) => dateA.localeCompare(dateB))
       .map(([date, entry]) => {
-        const row = [date, entry.mood ?? '', JSON.stringify(entry.themes)];
-        for (let i = 0; i < MAX_TASKS; i++) {
-          const task = entry.tasks[i];
-          row.push(task?.text ?? '', task?.color ?? '');
-        }
-        return row;
+        const themes = Array.from({ length: MAX_THEMES }, (_, i) => entry.themes[i] ?? '');
+        const tasks = Array.from({ length: MAX_TASKS }, (_, i) => entry.tasks[i]?.text ?? '');
+        return [date, entry.mood ?? '', ...themes, ...tasks];
       });
     const content = [header, ...rows]
       .map(row => row.map(csvCell).join(CSV_SEPARATOR))
