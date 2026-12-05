@@ -5,16 +5,21 @@
     <label class="option">
       <input type="radio" name="importMode" value="add"
              [checked]="importMode() === 'add'" (change)="setMode('add')">
-      <span><strong>Add</strong>: keeps your existing days. Only days that are not in the app yet are added.</span>
+      <span><strong>Add new days only</strong>: existing logged days are left unchanged.</span>
+    </label>
+    <label class="option">
+      <input type="radio" name="importMode" value="update"
+             [checked]="importMode() === 'update'" (change)="setMode('update')">
+      <span><strong>Update and add imported days</strong>: add new days and replace matching days; keep other logged days.</span>
     </label>
     <label class="option">
       <input type="radio" name="importMode" value="overwrite"
              [checked]="importMode() === 'overwrite'" (change)="setMode('overwrite')">
-      <span><strong>Overwrite</strong>:
+      <span><strong>Replace/Overwrite imported period: </strong>
         @if (data?.sharedMonth !== null && data?.sharedMonth !== undefined) {
-          replaces the shared month. Other months and years stay untouched.
+          replace the shared month and delete current logged days in it that are missing from the link.
         } @else {
-          replaces all days of every year found in the file. Other years stay untouched.
+          replace the years in the file and delete current logged days missing from the file.
         }
       </span>
     </label>

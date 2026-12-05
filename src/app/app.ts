@@ -136,8 +136,13 @@ const days = (count: number) => `${count} day${count === 1 ? '' : 's'}`;
 /** Builds the one-line status shown after an import completes. */
 function importMessage(summary: ImportSummary, mode: ImportMode, skipped: number): string {
   const parts = [`${days(summary.added)} added`];
-  if (mode === 'add') parts.push(`${days(summary.unchanged)} already existed and kept`);
-  else parts.push(`${days(summary.replaced)} replaced`, `${days(summary.removed)} removed (not in the file)`);
+  if (mode === 'add') {
+    parts.push(`${days(summary.unchanged)} already existed and kept`);
+  } else if (mode === 'update') {
+    parts.push(`${days(summary.replaced)} updated`, 'other logged days kept');
+  } else {
+    parts.push(`${days(summary.replaced)} replaced`, `${days(summary.removed)} removed (not in the file)`);
+  }
   if (skipped) parts.push(`${days(skipped)} invalid and skipped`);
   return `Import finished: ${parts.join(', ')}.`;
 }

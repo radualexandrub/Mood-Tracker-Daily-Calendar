@@ -89,7 +89,7 @@ export const EXPORT_VERSION = 1;
 export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 
-export type ImportMode = 'add' | 'overwrite';
+export type ImportMode = 'add' | 'update' | 'overwrite';
 
 /** The valid days of one calendar year found in an import file. */
 export interface ImportedYear {

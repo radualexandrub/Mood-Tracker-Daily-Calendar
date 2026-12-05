@@ -15,7 +15,7 @@ Built with Angular 20 and Angular CDK (dialog). Node.js version 24.
 - **Up to 3 tasks per day**: free text of at most 64 characters, one line per task in the cell. Each task has a text color: default, green or red.
 - **Edit in a dialog**: clicking a day (or pressing Enter / Space on it) opens a dialog. Save stores the day; Cancel, Escape and X close it without changes. Saving a day with nothing selected removes it.
 - **Bulk edit days**: Ctrl/⌘ + click selects days, Shift + click selects a range. The floating bar lets you add, replace or remove themes and optionally set a mood on all selected days, with Undo.
-- **Import from JSON or CSV**: Add/Concatenate mode keeps existing days, while Overwrite replaces the years found in the file and leaves other years untouched.
+- **Import from JSON or CSV**: Choose to add/concatenate only new days, update imported days while keeping other logged days, or replace the imported years while deleting logged days missing from the file.
 - **Share a month by URL**: Choose a month in the share section to create a shorter link containing its logged moods, themes, tasks and task colors for the currently selected year. The link is copied automatically when browser clipboard access is available, and is also shown for manual copying.
 - **Clear a day**: the small X in a calendar cell deletes the mood, themes and tasks of that day.
 - **Continuous year calendar**: one scrollable grid of Monday-to-Sunday weeks, with no gaps in the day numbering when a month ends. Months alternate between two slightly different backgrounds, the first and last day of each month carry a small label, and the weekday header stays pinned while you scroll.
