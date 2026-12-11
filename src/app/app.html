@@ -25,6 +25,11 @@
     <input type="number" aria-label="Jump to year" title="Jump to year"
            [value]="year()" [min]="minYear" [max]="maxYear" step="1" (change)="selectYear($event)">
   </nav>
+
+  <h2>Insights</h2>
+  <app-insights [entries]="entriesView()" [year]="year()" />
+
+  <h2>Calendar {{ year() }}</h2>
   <p class="summary">
     Click a day to set its mood, up to {{ maxThemes }} themes and up to {{ maxTasks }} tasks.
   </p>
@@ -32,7 +37,6 @@
     <span class="pc-hint">Tip: Ctrl/⌘ + click selects several days and Shift + click selects a range, then edit their themes in bulk.</span>
   </p>
 
-  <h2>Calendar {{ year() }}</h2>
   <nav class="months-nav" aria-label="Jump to month">
     @for (m of months(); track m.index) {
       <button type="button" [title]="m.logged + ' of ' + m.daysInMonth + ' days logged'" (click)="goTo(m.index)">{{ m.name }}</button>
@@ -69,7 +73,9 @@
                         <app-mood-face [mood]="mood.id" /> {{ m.moods[mood.id] }}
                       </span>
                     }
-                    <app-theme-counts-tooltip [monthIndex]="m.index" [counts]="m.themes" />
+                    <app-theme-counts-tooltip [tooltipId]="'theme-counts-' + m.index"
+                                              [triggerLabel]="'Show theme counts for ' + m.name"
+                                              [counts]="m.themes" />
                   </span>
                 </div>
               </td>

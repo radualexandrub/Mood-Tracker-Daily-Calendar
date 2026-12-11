@@ -1,0 +1,60 @@
+@if (empty()) {
+  <p class="empty">No moods logged for this period yet.</p>
+} @else {
+  <div class="scroll">
+    <div class="chart-content" [style.width.px]="view().width">
+      <svg role="img" focusable="false" [attr.aria-label]="label()"
+           [attr.viewBox]="'0 0 ' + view().width + ' ' + view().height"
+           [style.width.px]="view().width" [style.height.px]="view().height">
+        @for (t of view().ticks; track t.value) {
+          <line class="grid" [attr.x1]="view().left" [attr.x2]="view().right" [attr.y1]="t.y" [attr.y2]="t.y" />
+          <text class="tick" text-anchor="end" [attr.x]="view().left - 6" [attr.y]="t.y + 4">{{ t.value }}</text>
+        }
+
+        @if (kind() === 'lines') {
+          @for (line of view().lines; track line.mood) {
+            <g [attr.data-mood]="line.mood">
+              <polyline class="line" [attr.points]="line.points" />
+              @for (d of line.dots; track $index) {
+                <circle class="dot" r="4" [attr.cx]="d.x" [attr.cy]="d.y" />
+              }
+            </g>
+          }
+        }
+
+        @for (g of view().groups; track g.key) {
+          <g>
+            <title>{{ g.tooltipLines.join('\n') }}</title>
+            @if (kind() === 'bars') {
+              @for (b of g.bars; track b.mood) {
+                <rect class="bar" [attr.data-mood]="b.mood" [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.width" [attr.height]="b.height" />
+                @if (view().showValues) {
+                  <text class="value" text-anchor="middle" [attr.x]="b.x + b.width / 2" [attr.y]="b.y - 3">{{ b.value }}</text>
+                }
+              }
+            }
+            <text class="x-label" [attr.text-anchor]="view().rotate ? 'end' : 'middle'"
+                  [attr.x]="g.cx" [attr.y]="g.labelY" [attr.transform]="g.transform">{{ g.label }}</text>
+            <rect class="hit" [attr.x]="g.x" [attr.y]="view().plotTop" [attr.width]="view().slot" [attr.height]="plotH" />
+          </g>
+        }
+      </svg>
+      <div class="tooltip-row">
+        @for (g of view().groups; track g.key; let i = $index) {
+          <div class="tooltip-cell" [style.width.px]="view().slot">
+            <app-theme-counts-tooltip [tooltipId]="idPrefix() + '-category-' + i"
+                                      [triggerLabel]="'Show mood counts for ' + g.label"
+                                      [lines]="g.tooltipLines"
+                                      emptyMessage="No moods logged in this category" />
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+  <ul class="legend">
+    @for (m of moods; track m.id) {
+      <li [attr.data-mood]="m.id"><app-mood-face [mood]="m.id" /> {{ m.label }}</li>
+    }
+    <li class="unit">Y axis: number of days</li>
+  </ul>
+}

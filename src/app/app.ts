@@ -6,16 +6,15 @@ import { Footer } from './footer';
 import { ImportDialog, ImportDialogData, ImportDialogResult } from './modals/import-dialog';
 import { BulkDialog, BulkDialogData, BulkEditResult } from './modals/bulk-dialog';
 import { modalConfig } from './modals/modal';
+import { Insights } from './insights';
 import { MoodFace } from './mood-face';
 import { ThemeCountsTooltip } from './theme-counts-tooltip';
 import {
   BulkOutcome, DayEntry, EXPORT_APP_ID, EXPORT_VERSION, ISO_DATE, ImportMode, ImportSummary, MAX_TASKS,
   MAX_THEMES, MAX_YEAR, MIN_YEAR, MOODS, Mood, Task, applyBulkThemes, mergeEntries, normalizeEntry,
-  ImportError, ParsedImport, parseImport,
+  ImportError, MONTHS, ParsedImport, parseImport,
 } from './tracker';
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAY_HEADERS = [
   { long: 'Monday', short: 'Mon' }, { long: 'Tuesday', short: 'Tue' }, { long: 'Wednesday', short: 'Wed' },
   { long: 'Thursday', short: 'Thu' }, { long: 'Friday', short: 'Fri' }, { long: 'Saturday', short: 'Sat' },
@@ -236,7 +235,7 @@ function bulkMessage(outcome: BulkOutcome, result: BulkEditResult): string {
 
 @Component({
   selector: 'app-root',
-  imports: [Footer, MoodFace, ThemeCountsTooltip],
+  imports: [Footer, Insights, MoodFace, ThemeCountsTooltip],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -266,6 +265,8 @@ export class App implements AfterViewInit {
 
   /** Single source of truth for all saved days; every write is normalized before updating it */
   private readonly entries = signal<Record<string, DayEntry>>(loadEntries());
+  /** Read-only view for components that only display saved days. */
+  readonly entriesView = this.entries.asReadonly();
   readonly showBackToTop = signal(false);
   readonly importStatus = signal('');
   // The shared import is only read once at startup, then cleared after the user imports it or closes the dialog

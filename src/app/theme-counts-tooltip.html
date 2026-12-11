@@ -1,7 +1,7 @@
 <button type="button" class="theme-counts-trigger"
-        aria-label="Show theme counts"
+        [attr.aria-label]="triggerLabel()"
         [attr.aria-expanded]="isOpen()"
-        [attr.aria-controls]="isOpen() ? 'theme-counts-' + monthIndex() : null"
+        [attr.aria-controls]="isOpen() ? tooltipId() : null"
         cdkOverlayOrigin #trigger="cdkOverlayOrigin"
         (pointerdown)="onPointerDown($event)"
         (pointerenter)="onPointerEnter($event)"
@@ -17,7 +17,7 @@
              [cdkConnectedOverlayOrigin]="trigger"
              [cdkConnectedOverlayOpen]="isOpen()"
              [cdkConnectedOverlayPositions]="positions">
-  <div class="theme-counts-popup" role="tooltip" [id]="'theme-counts-' + monthIndex()"
+  <div class="theme-counts-popup" role="tooltip" [id]="tooltipId()"
        (click)="$event.stopPropagation()">
     {{ title() }}
   </div>

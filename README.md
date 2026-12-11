@@ -21,6 +21,7 @@ Built with Angular 20 and Angular CDK (dialog). Node.js version 24.
 - **Continuous year calendar**: one scrollable grid of Monday-to-Sunday weeks, with no gaps in the day numbering when a month ends. Months alternate between two slightly different backgrounds, the first and last day of each month carry a small label, and the weekday header stays pinned while you scroll.
 - **Month banners**: each month starts with a banner showing how many days are logged and how many days had each mood.
 - **Year navigation**: previous / next year buttons. The app remembers your last selected year.
+- **Insights**: explore mood trends across the year, by theme for a selected month or the whole year, and by weekday. The charts update with the selected year and saved days.
 - **Dark theme and accent color**: toggles in the footer.
 - **Responsive**: works on desktop and mobile.
 
@@ -47,6 +48,30 @@ npm run build
 ```
 
 The production build is written to `dist/mood-tracker-calendar/browser`. It uses a relative base path (`<base href="./">`), so it can be served from the root of a domain or from a URL sub-path (e.g. `<site>.com/<app>`).
+
+<br/>
+
+## Automation tests
+
+The Playwright end-to-end tests cover the insights charts, month and year filtering, weekday ordering, and adding a mood from the calendar. The tests use isolated browser contexts with synthetic entries and do not modify your regular browser data.
+
+Install the Playwright Chromium browser once:
+
+```bash
+npx playwright install chromium
+```
+
+Run the tests:
+
+```bash
+npm run test:e2e
+```
+
+Playwright starts the Angular development server automatically when it is not already running. To watch the tests in a visible browser, run them headed with one worker:
+
+```bash
+npm run test:e2e -- --headed --workers=1
+```
 
 <br/>
 
