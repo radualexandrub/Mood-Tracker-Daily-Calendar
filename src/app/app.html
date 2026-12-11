@@ -92,13 +92,11 @@
                     <app-mood-face class="face" [mood]="mood" />
                   }
                   <div class="day">
-                    <span class="n">{{ c.day }}</span>
+                    <span class="n">{{ c.day }}{{ c.first || c.last ? ' ' + c.monthShort : '' }}</span>
                     @if (c.themes.length) { <small class="themes">{{ c.themes.join(', ') }}</small> }
                     @for (t of c.tasks; track $index) {
                       <small class="task" [attr.data-color]="t.color">{{ t.text }}</small>
                     }
-                    @if (c.first) { <small class="edge">start {{ c.monthShort }}</small> }
-                    @if (c.last) { <small class="edge">end {{ c.monthShort }}</small> }
                   </div>
                   @if (c.filled) {
                     <button type="button" class="remove-day" title="Clear this day"

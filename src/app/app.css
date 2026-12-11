@@ -327,11 +327,6 @@ table {
   color: var(--task-color);
   font-weight: 600;
 }
-/* Label on the first and last day of every month */
-.cal small.edge {
-  background: var(--primary);
-  color: var(--font-opposite-color);
-}
 /* One banner per month: name + logged days + mood counts */
 .cal .month-row td {
   height: auto;
