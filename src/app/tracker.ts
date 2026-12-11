@@ -10,6 +10,9 @@ export const MOODS: { id: Mood; label: string }[] = [
   { id: 'happy', label: 'Happy' },
 ];
 
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'];
+
 /** The supported customizable "task"'s text colors. */
 export type TaskColor = 'default' | 'green' | 'red';
 

@@ -1,0 +1,85 @@
+:host {
+  display: block;
+}
+.scroll {
+  overflow-x: auto;
+}
+.chart-content {
+  display: block;
+}
+svg {
+  display: block;
+}
+.tooltip-row {
+  display: flex;
+  padding: 0 12px 0 40px;
+}
+.tooltip-cell {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  align-items: center;
+  min-height: 2rem;
+}
+.grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.tick,
+.x-label {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.value {
+  fill: var(--text);
+  font-size: 10px;
+}
+.bar {
+  fill: var(--mood);
+}
+.line {
+  fill: none;
+  stroke: var(--mood);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dot {
+  fill: var(--mood);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+.hit {
+  fill: transparent;
+}
+.hit:hover {
+  fill: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.legend app-mood-face {
+  width: 1.2rem;
+  height: 1.2rem;
+  color: var(--mood);
+}
+.legend .unit {
+  color: var(--muted);
+}
+.empty {
+  margin: 0;
+  padding: 2rem 0;
+  color: var(--muted);
+  text-align: center;
+}

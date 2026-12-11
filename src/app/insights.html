@@ -1,0 +1,32 @@
+<div class="tabs" role="tablist" aria-label="Insight charts">
+  @for (t of tabs; track t.id; let i = $index) {
+    <button type="button" role="tab" [id]="'insight-tab-' + t.id" aria-controls="insight-panel"
+            [class.active]="active().tab === t.id" [attr.aria-selected]="active().tab === t.id"
+            [attr.tabindex]="active().tab === t.id ? 0 : -1"
+            (click)="selectTab(t.id)" (keydown)="onTabKeydown($event, i)">{{ t.label }}</button>
+  }
+</div>
+
+<div id="insight-panel" role="tabpanel" [attr.aria-labelledby]="'insight-tab-' + active().tab">
+  @if (usesMonth()) {
+    <!-- Month dropdown (e.g. for "Themes by month") -->
+    <label class="month-pick">
+      Month
+      <select (change)="selectMonth($event)">
+        @for (m of months; track $index) {
+          <option [value]="$index" [selected]="$index === active().month">{{ m }}</option>
+        }
+      </select>
+    </label>
+  }
+
+  <div class="charts" [class.two]="charts().length > 1">
+    @for (chart of charts(); track $index) {
+      <figure class="chart">
+        <figcaption>{{ chart.title }}</figcaption>
+        <app-mood-chart [categories]="chart.categories" [kind]="chart.kind" [label]="chart.title"
+                        [idPrefix]="'insight-chart-' + $index" />
+      </figure>
+    }
+  </div>
+</div>

@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "start": "ng serve",
-    "build": "ng build"
+    "build": "ng build",
+    "test:e2e": "playwright test"
   },
   "engines": {
     "node": ">=20.19"
@@ -26,6 +27,7 @@
     "@angular/build": "^20.0.0",
     "@angular/cli": "^20.0.0",
     "@angular/compiler-cli": "^20.0.0",
+    "@playwright/test": "^1.65.2",
     "typescript": "~5.8.2"
   }
 }

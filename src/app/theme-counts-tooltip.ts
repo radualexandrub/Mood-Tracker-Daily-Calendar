@@ -8,16 +8,22 @@ import { Component, ElementRef, HostListener, computed, inject, input, signal } 
   styleUrl: './theme-counts-tooltip.css',
 })
 export class ThemeCountsTooltip {
-  readonly monthIndex = input.required<number>();
-  readonly counts = input.required<Map<string, number>>();
+  readonly tooltipId = input.required<string>();
+  readonly triggerLabel = input.required<string>();
+  readonly counts = input<Map<string, number> | null>(null);
+  readonly lines = input<readonly string[] | null>(null);
+  readonly emptyMessage = input('No themes logged');
   readonly isOpen = signal(false);
-  readonly themeCounts = computed(() =>
-    [...this.counts().entries()]
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)));
   readonly title = computed(() => {
-    const counts = this.themeCounts();
-    return counts.length ? counts.map(({ name, count }) => `${name} ${count}`).join(' · ') : 'No themes logged';
+    const lines = this.lines();
+    if (lines) return lines.length ? lines.join(' · ') : this.emptyMessage();
+
+    const counts = this.counts();
+    if (!counts?.size) return this.emptyMessage();
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([name, count]) => `${name} ${count}`)
+      .join(' · ');
   });
   readonly positions: ConnectedPosition[] = [
     { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 6 },
