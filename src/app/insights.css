@@ -46,15 +46,27 @@
   outline-offset: -3px;
 }
 
-.month-pick {
+.toolbar,
+.chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.toolbar {
+  margin-bottom: 0.75rem;
+}
+.chart-controls {
+  margin: 0.75rem 0 0;
+}
+.picker {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  margin-bottom: 0.75rem;
   color: var(--muted);
   font-size: 0.85rem;
 }
-.month-pick select {
+.picker select {
   padding: 0.35rem 0.6rem;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -62,13 +74,30 @@
   color: var(--text);
   font: inherit;
 }
+.compare-toggle {
+  margin-left: auto;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.85rem;
+}
+.compare-toggle:hover {
+  background: var(--primary-soft);
+}
+.compare-toggle[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--font-opposite-color);
+}
 
 .charts {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
 }
-@media (min-width: 900px) {
+/* Side by side only when each column is wide enough for a 12-month chart */
+@media (min-width: 1100px) {
   .charts.two {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

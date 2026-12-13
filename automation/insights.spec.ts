@@ -2,6 +2,9 @@ import { expect, test } from '@playwright/test';
 
 const year = 2026;
 const entries = {
+  '2025-03-05': { mood: 'angry', themes: ['Work'], tasks: [] },
+  '2025-03-12': { mood: 'angry', themes: ['Work'], tasks: [] },
+  '2026-03-05': { mood: 'happy', themes: ['Work'], tasks: [] },
   '2026-01-05': { mood: 'happy', themes: ['Work', 'A theme with a longer label'], tasks: [] },
   '2026-02-11': { mood: 'sad', themes: ['Work'], tasks: [] },
   '2026-06-18': { mood: 'angry', themes: ['Outside'], tasks: [] },
@@ -31,7 +34,7 @@ test('shows the four mood trends across all twelve months', async ({ page }) => 
 
 test('filters theme counts by month and shows yearly theme counts', async ({ page }) => {
   await page.getByRole('tab', { name: 'Themes by month' }).click();
-  const monthPicker = page.locator('.month-pick select');
+  const monthPicker = page.locator('.chart').nth(0).locator('.chart-controls .picker select');
   await expect(monthPicker).toHaveValue('11');
   await monthPicker.selectOption('0');
   await expect(page.getByText('Moods by theme, January 2026')).toBeVisible();
@@ -42,9 +45,9 @@ test('filters theme counts by month and shows yearly theme counts', async ({ pag
   await expect(page.getByRole('tooltip')).toContainText('A theme with a longer label: 1 day');
 
   await page.getByRole('tab', { name: 'Themes by year' }).click();
-  await expect(page.locator('.month-pick')).toHaveCount(0);
+  await expect(page.locator('.chart').nth(0).locator('.chart-controls .picker')).toHaveCount(0);
   await page.getByRole('button', { name: 'Show mood counts for Work' }).click();
-  await expect(page.getByRole('tooltip')).toContainText('Work: 2 days');
+  await expect(page.getByRole('tooltip')).toContainText('Work: 3 days');
 });
 
 test('orders weekday counts from Monday to Sunday', async ({ page }) => {
@@ -72,7 +75,7 @@ test('adding a mood from the calendar updates the insights', async ({ page }) =>
   await expect(page.getByRole('tooltip')).toContainText('Happy: 2');
 
   await page.getByRole('tab', { name: 'Themes by month' }).click();
-  await page.locator('.month-pick select').selectOption('0');
+  await page.locator('.chart').nth(0).locator('.chart-controls .picker select').selectOption('0');
   await page.getByRole('button', { name: 'Show mood counts for Work' }).click();
   await expect(page.getByRole('tooltip')).toContainText('Work: 2 days');
   await expect(page.getByRole('tooltip')).toContainText('Happy: 2');
@@ -82,6 +85,75 @@ test('updates the chart when the calendar year changes', async ({ page }) => {
   await page.getByRole('button', { name: 'Next year' }).click();
   await expect(page.getByText('Moods by month, 2027')).toBeVisible();
   await expect(page.getByText('No moods logged for this period yet.')).toBeVisible();
+});
+
+test('compares a separately selected chart, month, and year', async ({ page }) => {
+  const compare = page.getByRole('button', { name: 'Compare' });
+  await compare.click();
+  await expect(page.getByRole('button', { name: 'Close' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.chart')).toHaveCount(2);
+  await expect(page.locator('.chart').nth(1)).toContainText('Moods by month, 2025');
+
+  const secondChart = page.locator('.chart').nth(1);
+  const controlsFollowLegend = await secondChart.evaluate(figure => {
+    const legend = figure.querySelector('app-mood-chart .legend');
+    const controls = figure.querySelector('.chart-controls');
+    return !!legend && !!controls
+      && Boolean(legend.compareDocumentPosition(controls) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  expect(controlsFollowLegend).toBe(true);
+
+  const comparison = page.locator('.chart').nth(1).locator('.chart-controls');
+  await comparison.getByLabel('Chart').selectOption('themes-month');
+  await comparison.locator('.picker select').nth(2).selectOption('2');
+  await expect(page.locator('.chart').nth(1)).toContainText('Moods by theme, March 2025');
+  await page.locator('.chart').nth(1).getByRole('button', { name: 'Show mood counts for Work' }).click();
+  await expect(page.getByRole('tooltip')).toContainText('Angry: 2');
+
+  await comparison.locator('.picker select').nth(1).selectOption('2026');
+  await expect(page.locator('.chart').nth(1)).toContainText('Moods by theme, March 2026');
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('.chart')).toHaveCount(1);
+  await expect(page.locator('.chart')).toContainText('Moods by month, 2026');
+});
+
+test('updates the primary chart with the calendar year and shares scales for matching charts', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Themes by month' }).click();
+  await page.locator('.chart').nth(0).locator('.chart-controls .picker select').selectOption('2');
+  await page.getByRole('button', { name: 'Compare' }).click();
+
+  const firstMaximum = page.locator('.chart').nth(0).locator('.tick').last();
+  const secondMaximum = page.locator('.chart').nth(1).locator('.tick').last();
+  await expect(firstMaximum).toHaveText('2');
+  await expect(secondMaximum).toHaveText('2');
+
+  const comparison = page.locator('.chart').nth(1).locator('.chart-controls');
+  await comparison.getByLabel('Chart').selectOption('weekdays');
+  await expect(page.locator('.chart').nth(0).locator('.tick').last()).toHaveText('1');
+  await expect(page.locator('.chart').nth(1).locator('.tick').last()).toHaveText('2');
+
+  await page.getByRole('button', { name: 'Next year' }).click();
+  await expect(page.locator('.chart').nth(0)).toContainText('Moods by theme, March 2027');
+  await expect(page.locator('.chart').nth(1)).toContainText('Moods by weekday, 2025');
+});
+
+test('stacks compared charts below the wide-screen breakpoint', async ({ page }) => {
+  await page.getByRole('button', { name: 'Compare' }).click();
+  await page.setViewportSize({ width: 1200, height: 900 });
+  const first = page.locator('.chart').nth(0);
+  const second = page.locator('.chart').nth(1);
+  const wideFirst = await first.boundingBox();
+  const wideSecond = await second.boundingBox();
+  expect(wideFirst).not.toBeNull();
+  expect(wideSecond).not.toBeNull();
+  expect(wideSecond!.x).toBeGreaterThan(wideFirst!.x);
+
+  await page.setViewportSize({ width: 1000, height: 900 });
+  const narrowFirst = await first.boundingBox();
+  const narrowSecond = await second.boundingBox();
+  expect(narrowFirst).not.toBeNull();
+  expect(narrowSecond).not.toBeNull();
+  expect(narrowSecond!.y).toBeGreaterThan(narrowFirst!.y);
 });
 
 test.describe('mobile chart tooltips', () => {

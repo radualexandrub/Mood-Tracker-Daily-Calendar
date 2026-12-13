@@ -1,4 +1,4 @@
-import { DayEntry, MONTHS, Mood } from './tracker';
+import { DayEntry, MAX_YEAR, MIN_YEAR, MONTHS, Mood } from './tracker';
 
 export type ChartKind = 'bars' | 'lines';
 export type InsightTab = 'overview' | 'themes-month' | 'themes-year' | 'weekdays';
@@ -20,6 +20,8 @@ export interface ChartView {
 export interface ChartSpec {
   tab: InsightTab;
   month: number;
+  // optional pinned year
+  year: number | null;
 }
 
 export const INSIGHT_TABS: { id: InsightTab; label: string; usesMonth: boolean }[] = [
@@ -28,6 +30,21 @@ export const INSIGHT_TABS: { id: InsightTab; label: string; usesMonth: boolean }
   { id: 'themes-year', label: 'Themes by year', usesMonth: false },
   { id: 'weekdays', label: 'Weekdays', usesMonth: false },
 ];
+
+/** Calculate a shared scale for the y axis across all four mood trends. */
+export const maxCount = (categories: ChartCategory[]): number =>
+  Math.max(0, ...categories.flatMap(category => Object.values(category.counts)));
+
+/** Build the comparison year options */
+export function yearsWithData(entries: Record<string, DayEntry>, ...extra: number[]): number[] {
+  const years = new Set(extra.filter(year => year >= MIN_YEAR && year <= MAX_YEAR));
+  for (const iso of Object.keys(entries)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) continue;
+    const year = Number(iso.slice(0, 4));
+    if (year >= MIN_YEAR && year <= MAX_YEAR) years.add(year);
+  }
+  return [...years].sort((a, b) => b - a);
+}
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 

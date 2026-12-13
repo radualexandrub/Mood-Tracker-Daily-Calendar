@@ -78,8 +78,10 @@ svg {
   color: var(--muted);
 }
 .empty {
+  display: grid;
+  min-height: 14rem;
   margin: 0;
-  padding: 2rem 0;
+  place-items: center;
   color: var(--muted);
   text-align: center;
 }

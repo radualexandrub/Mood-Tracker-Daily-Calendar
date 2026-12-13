@@ -8,25 +8,53 @@
 </div>
 
 <div id="insight-panel" role="tabpanel" [attr.aria-labelledby]="'insight-tab-' + active().tab">
-  @if (usesMonth()) {
-    <!-- Month dropdown (e.g. for "Themes by month") -->
-    <label class="month-pick">
-      Month
-      <select (change)="selectMonth($event)">
-        @for (m of months; track $index) {
-          <option [value]="$index" [selected]="$index === active().month">{{ m }}</option>
-        }
-      </select>
-    </label>
-  }
-
-  <div class="charts" [class.two]="charts().length > 1">
-    @for (chart of charts(); track $index) {
+  <div class="charts" id="insight-charts" [class.two]="comparing()">
+    <!-- Loop through charts - show 1 chart if compare mode is disabled -->
+    @for (chart of charts(); track $index; let i = $index) {
       <figure class="chart">
         <figcaption>{{ chart.title }}</figcaption>
         <app-mood-chart [categories]="chart.categories" [kind]="chart.kind" [label]="chart.title"
-                        [idPrefix]="'insight-chart-' + $index" />
+                        [idPrefix]="'insight-chart-' + i" [yMax]="sharedMax()" [compact]="comparing()" />
+        @if (usesMonth(i) || i > 0) {
+          <div class="chart-controls">
+            @if (i > 0) {
+              <label class="picker">
+                Chart
+                <select (change)="selectChart(i, $event)">
+                  @for (t of tabs; track t.id) {
+                    <option [value]="t.id" [selected]="t.id === specs()[i].tab">{{ t.label }}</option>
+                  }
+                </select>
+              </label>
+              <label class="picker">
+                Year
+                <select (change)="selectYear(i, $event)">
+                  @for (y of years(); track y) {
+                    <option [value]="y" [selected]="y === specs()[i].year">{{ y }}</option>
+                  }
+                </select>
+              </label>
+            }
+            @if (usesMonth(i)) {
+              <!-- Month dropdown (e.g. for "Themes by month"), shown in both main chart and comparison -->
+              <label class="picker">
+                Month
+                <select (change)="selectMonth(i, $event)">
+                  @for (m of months; track $index) {
+                    <option [value]="$index" [selected]="$index === specs()[i].month">{{ m }}</option>
+                  }
+                </select>
+              </label>
+            }
+          </div>
+        }
       </figure>
     }
+  </div>
+  <div class="toolbar">
+    <button type="button" class="compare-toggle" [attr.aria-pressed]="comparing()"
+            aria-controls="insight-charts" (click)="toggleCompare()">
+      {{ comparing() ? 'Close' : 'Compare' }}
+    </button>
   </div>
 </div>

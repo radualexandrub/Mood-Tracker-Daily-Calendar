@@ -33,6 +33,10 @@ export class MoodChart {
   readonly kind = input<ChartKind>('bars');
   readonly label = input.required<string>();
   readonly idPrefix = input.required<string>();
+  // optional maximum y value for the chart, used to share scales across multiple aligned charts
+  readonly yMax = input<number | null>(null);
+  // optional compact mode for two-charts layouts
+  readonly compact = input(false);
 
   protected readonly moods = MOODS;
   protected readonly plotH = PLOT_H;
@@ -41,12 +45,13 @@ export class MoodChart {
   protected readonly view = computed(() => {
     const categories = this.categories();
     const n = categories.length;
-    const slot = Math.min(110, Math.max(56, Math.floor(960 / Math.max(n, 1))));
+    const compact = this.compact();
+    const slot = Math.min(110, Math.max(compact ? 34 : 56, Math.floor((compact ? 470 : 960) / Math.max(n, 1))));
     const rotate = categories.some(c => c.label.length * 6.2 > slot - 6);
     const width = LEFT + n * slot + RIGHT;
     const height = TOP + PLOT_H + (rotate ? 70 : 34);
     const baseY = TOP + PLOT_H;
-    const maximum = Math.max(1, ...categories.flatMap(c => MOODS.map(m => c.counts[m.id])));
+    const maximum = Math.max(1, this.yMax() ?? 0, ...categories.flatMap(c => MOODS.map(m => c.counts[m.id])));
     const { top, step } = niceScale(maximum);
     const y = (value: number) => baseY - (value / top) * PLOT_H;
     const barW = (slot * 0.8) / MOODS.length;
