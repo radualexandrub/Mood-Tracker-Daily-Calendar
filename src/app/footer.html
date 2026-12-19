@@ -3,6 +3,27 @@
 <footer class="footer">
   <div>
     <p class="icons">
+      <!-- Toggle dark theme -->
+      <button
+        class="theme-toggle"
+        type="button"
+        (click)="onToggleDarkTheme()"
+        title="Switch between light/dark theme"
+        aria-label="Switch between light and dark theme"
+      >
+        <fa-icon [icon]="faMoon"></fa-icon>
+      </button>
+      <!-- Toggle full screen -->
+      <button
+        class="theme-toggle"
+        type="button"
+        (click)="onToggleFullscreen()"
+        title="Toggle fullscreen"
+        aria-label="Toggle fullscreen"
+      >
+        <fa-icon [icon]="faExpand"></fa-icon>
+      </button>
+      <!-- Change app accent color -->
       <span class="accent-color-control">
         <button
           class="theme-toggle"
@@ -23,15 +44,7 @@
           aria-label="Accent color"
         />
       </span>
-      <button
-        class="theme-toggle"
-        type="button"
-        (click)="onToggleDarkTheme()"
-        title="Switch between light/dark theme"
-        aria-label="Switch between light and dark theme"
-      >
-        <fa-icon [icon]="faMoon"></fa-icon>
-      </button>
+      <!-- GitHub link -->
       <a
         target="_blank"
         rel="noopener noreferrer"

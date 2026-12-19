@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faGithub } from '@fortawesome/free-brands-svg-icons';
-import { faMoon, faPaintBrush } from '@fortawesome/free-solid-svg-icons';
+import { faExpand, faMoon, faPaintBrush } from '@fortawesome/free-solid-svg-icons';
 
 @Component({
   selector: 'app-footer',
@@ -12,6 +12,7 @@ import { faMoon, faPaintBrush } from '@fortawesome/free-solid-svg-icons';
 export class Footer implements OnInit {
   readonly faGithub = faGithub;
   readonly faMoon = faMoon;
+  readonly faExpand = faExpand;
   readonly faPaintBrush = faPaintBrush;
   accentColor = 'hsl(150, 28%, 24%)'; // Default accent color
 
@@ -36,6 +37,16 @@ export class Footer implements OnInit {
     const theme = localStorage.getItem('theme') === 'dark' ? 'light' : 'dark';
     localStorage.setItem('theme', theme);
     document.documentElement.setAttribute('data-theme', theme);
+  }
+
+  onToggleFullscreen(): void {
+    const fullscreenAction = document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen();
+
+    void fullscreenAction.catch((error: unknown) => {
+      console.error('Unable to toggle fullscreen mode.', error);
+    });
   }
 
   onToggleAccentColor(): void {

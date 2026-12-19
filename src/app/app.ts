@@ -89,8 +89,7 @@ function parseShareParams(params: URLSearchParams): SharedImport {
       const text = shareField(separator >= 0 ? raw.slice(0, separator) : raw);
       const color = separator >= 0 ? raw.slice(separator + 1) : 'default';
       return text ? { text, color } : null;
-    }).filter((task): task is { text: string; color: 'default' | 'green' | 'red' } =>
-      task !== null);
+    }).filter((task): task is { text: string; color: string } => task !== null);
 
     const entry = normalizeEntry({ mood: mood || null, themes, tasks });
     if (entry) entries[iso] = entry;

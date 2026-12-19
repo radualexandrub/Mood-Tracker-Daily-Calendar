@@ -29,6 +29,7 @@
   --mood-face-opacity: 0.22; /* the big face behind the day number */
 
   /* Task text colours */
+  --task-yellow: hsl(48, 90%, 47%);
   --task-green: hsl(140 60% 26%);
   --task-red: hsl(2 66% 40%);
 
@@ -76,6 +77,7 @@
 [data-color="default"] { --task-color: var(--text); }
 [data-color="green"] { --task-color: var(--task-green); }
 [data-color="red"] { --task-color: var(--task-red); }
+[data-color="yellow"] { --task-color: var(--task-yellow); }
 
 * { box-sizing: border-box; }
 

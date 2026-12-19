@@ -14,7 +14,7 @@ export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** The supported customizable "task"'s text colors. */
-export type TaskColor = 'default' | 'green' | 'red';
+export type TaskColor = 'default' | 'yellow' | 'green' | 'red';
 
 /** A single non-empty task saved as part of a day entry. */
 export interface Task {
@@ -32,6 +32,7 @@ export interface DayEntry {
 /** Available task colors and their display labels. */
 export const TASK_COLORS: { id: TaskColor; label: string }[] = [
   { id: 'default', label: 'Default' },
+  { id: 'yellow', label: 'Yellow' },
   { id: 'green', label: 'Green' },
   { id: 'red', label: 'Red' },
 ];
