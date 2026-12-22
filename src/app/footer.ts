@@ -1,7 +1,10 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
+import { Dialog } from '@angular/cdk/dialog';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faGithub } from '@fortawesome/free-brands-svg-icons';
 import { faExpand, faMoon, faPaintBrush } from '@fortawesome/free-solid-svg-icons';
+import { AppsFromAuthorDialog } from './modals/apps-from-author';
+import { modalConfig } from './modals/modal';
 
 @Component({
   selector: 'app-footer',
@@ -10,11 +13,21 @@ import { faExpand, faMoon, faPaintBrush } from '@fortawesome/free-solid-svg-icon
   styleUrl: './footer.css',
 })
 export class Footer implements OnInit {
+  private readonly dialog = inject(Dialog);
   readonly faGithub = faGithub;
   readonly faMoon = faMoon;
   readonly faExpand = faExpand;
   readonly faPaintBrush = faPaintBrush;
   accentColor = 'hsl(150, 28%, 24%)'; // Default accent color
+
+  openAppsFromAuthor(event: MouseEvent): void {
+    event.preventDefault();
+    this.dialog.open(AppsFromAuthorDialog, {
+      ...modalConfig(null),
+      backdropClass: 'cdk-overlay-dark-backdrop',
+      ariaLabel: 'More apps by Radu-Alexandru',
+    });
+  }
 
   ngOnInit(): void {
     const storedTheme = localStorage.getItem('theme');

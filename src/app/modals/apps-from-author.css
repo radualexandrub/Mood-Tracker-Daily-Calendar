@@ -1,0 +1,31 @@
+.website {
+  margin: 1rem 0;
+}
+
+.app-section {
+  margin-top: 1.25rem;
+}
+
+.app-section h3 {
+  margin: 0 0 0.45rem;
+  color: var(--primary);
+  font-size: 0.95rem;
+}
+
+.app-section ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.app-section li + li {
+  margin-top: 0.35rem;
+}
+
+a {
+  color: var(--text);
+  text-underline-offset: 0.15em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
