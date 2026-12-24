@@ -1,5 +1,6 @@
 // src/app/app.ts: Main application component
 import { Dialog } from '@angular/cdk/dialog';
+import { Overlay } from '@angular/cdk/overlay';
 import { AfterViewInit, Component, ElementRef, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { DayDialog, DayDialogData } from './modals/day-dialog';
 import { Footer } from './footer';
@@ -9,10 +10,13 @@ import { modalConfig } from './modals/modal';
 import { Insights } from './insights';
 import { MoodFace } from './mood-face';
 import { ThemeCountsTooltip } from './theme-counts-tooltip';
+import { SettingsDrawer } from './modals/settings-drawer';
+import { WeatherService, placeLabel } from './weather';
+import { WeatherTooltip } from './weather-tooltip';
 import {
-  BulkOutcome, DayEntry, EXPORT_APP_ID, EXPORT_VERSION, ISO_DATE, ImportMode, ImportSummary, MAX_TASKS,
-  MAX_THEMES, MAX_YEAR, MIN_YEAR, MOODS, Mood, Task, applyBulkThemes, mergeEntries, normalizeEntry,
-  ImportError, MONTHS, ParsedImport, parseImport,
+  BulkOutcome, DayEntry, DayWeather, EXPORT_APP_ID, EXPORT_VERSION, ISO_DATE, ImportMode, ImportSummary,
+  MAX_TASKS, MAX_THEMES, MAX_YEAR, MIN_YEAR, MOODS, Mood, Task, applyBulkThemes,
+  mergeEntries, normalizeEntry, ImportError, MONTHS, ParsedImport, parseImport,
 } from './tracker';
 
 const WEEKDAY_HEADERS = [
@@ -131,6 +135,11 @@ function csvCell(value: string): string {
 
 const days = (count: number) => `${count} day${count === 1 ? '' : 's'}`;
 
+/** Whether a day contains user-logged content, excluding automatically fetched weather. */
+function hasLoggedData(entry?: DayEntry): boolean {
+  return !!entry && (!!entry.mood || entry.themes.length > 0 || entry.tasks.length > 0);
+}
+
 /** Builds the one-line status shown after an import completes. */
 function importMessage(summary: ImportSummary, mode: ImportMode, skipped: number): string {
   const parts = [`${days(summary.added)} added`];
@@ -156,6 +165,7 @@ interface Cell {
   mood: Mood | null;
   themes: string[];
   tasks: Task[];
+  weather?: DayWeather;
   filled: boolean; // has a mood, themes or tasks
   title: string; // tooltip with the full (untruncated) text of the day
   first: boolean;
@@ -203,7 +213,7 @@ function initialYearSelected(): number {
 
 /** One line with everything saved for a day, used as the cell tooltip */
 function describe(entry?: DayEntry): string {
-  if (!entry) return 'Click to add mood, themes and tasks';
+  if (!entry || !hasLoggedData(entry)) return 'Click to add mood, themes and tasks';
   const mood = MOODS.find(m => m.id === entry.mood)?.label;
   return [mood, entry.themes.join(', '), entry.tasks.map(t => t.text).join('; ')]
     .filter(Boolean)
@@ -234,13 +244,17 @@ function bulkMessage(outcome: BulkOutcome, result: BulkEditResult): string {
 
 @Component({
   selector: 'app-root',
-  imports: [Footer, Insights, MoodFace, ThemeCountsTooltip],
+  imports: [Footer, Insights, MoodFace, ThemeCountsTooltip, WeatherTooltip],
   templateUrl: './app.html',
   styleUrl: './app.css',
+  host: { '(document:visibilitychange)': 'onVisibilityChange()' },
 })
 export class App implements AfterViewInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly dialog = inject(Dialog);
+  private readonly overlay = inject(Overlay);
+  protected readonly weatherService = inject(WeatherService);
+  private readonly weatherRequests = new Map<string, Promise<void>>();
 
   readonly moods = MOODS;
   readonly maxThemes = MAX_THEMES;
@@ -250,7 +264,7 @@ export class App implements AfterViewInit {
   readonly weekdayHeaders = WEEKDAY_HEADERS;
   readonly shareMonths = MONTHS;
   /** ISO date used to highlight today's cell in the calendar. */
-  readonly todayIso = toIso(new Date());
+  readonly todayIso = signal(toIso(new Date()));
   /** Currently displayed year; changing it rebuilds the derived calendar signals */
   readonly year = signal(initialYearSelected());
   readonly canGoBack = computed(() => this.year() > MIN_YEAR);
@@ -281,7 +295,7 @@ export class App implements AfterViewInit {
     params.set(SHARE_MONTH_PARAM, String(month + 1));
     let found = false;
     for (const [iso, entry] of Object.entries(this.entries()).sort(([a], [b]) => a.localeCompare(b))) {
-      if (iso.startsWith(`${year}-${pad(month + 1)}`)) {
+      if (iso.startsWith(`${year}-${pad(month + 1)}`) && hasLoggedData(entry)) {
         params.append(SHARE_DAY_PARAM, encodeSharedDay(iso, entry));
         found = true;
       }
@@ -304,7 +318,7 @@ export class App implements AfterViewInit {
       let logged = 0;
       for (let day = 1; day <= daysInMonth; day++) {
         const entry = entries[toIso(new Date(year, index, day))];
-        if (!entry) continue;
+        if (!hasLoggedData(entry)) continue;
         logged++;
         if (entry.mood) moods[entry.mood]++;
         for (const theme of entry.themes) themes.set(theme, (themes.get(theme) ?? 0) + 1);
@@ -350,7 +364,11 @@ export class App implements AfterViewInit {
         mood: entry?.mood ?? null,
         themes: entry?.themes ?? [],
         tasks: entry?.tasks ?? [],
-        filled: !!entry,
+        weather: iso === this.todayIso()
+          && entry?.weather?.location === placeLabel(this.weatherService.settings().location)
+          ? entry.weather
+          : undefined,
+        filled: hasLoggedData(entry),
         title: inYear ? describe(entry) : '',
         first: inYear && date.getDate() === 1,
         last: inYear && date.getDate() === lastDay,
@@ -367,6 +385,10 @@ export class App implements AfterViewInit {
 
   constructor() {
     this.loadSharedFromUrl();
+    effect(() => {
+      const today = this.todayIso();
+      if (this.weatherService.settings().enabled) this.refreshWeather(today);
+    });
     // Persist each signal independently so changing the view year does not rewrite day entries.
     effect(() => {
       try {
@@ -377,6 +399,41 @@ export class App implements AfterViewInit {
       try {
         localStorage.setItem(YEAR_KEY, String(this.year()));
       } catch { /* ignore */ }
+    });
+  }
+
+  protected onVisibilityChange(): void {
+    if (document.visibilityState !== 'visible') return;
+    const today = toIso(new Date());
+    this.todayIso.set(today);
+    if (this.weatherService.settings().enabled) this.refreshWeather(today);
+  }
+
+  private refreshWeather(dayKey: string): void {
+    const { location } = this.weatherService.settings();
+    const requestKey = `${dayKey}:${location.latitude},${location.longitude}`;
+    if (this.entries()[dayKey]?.weather?.location === placeLabel(location) || this.weatherRequests.has(requestKey)) return;
+    const request = this.loadWeather(dayKey).finally(() => this.weatherRequests.delete(requestKey));
+    this.weatherRequests.set(requestKey, request);
+  }
+
+  private async loadWeather(dayKey: string): Promise<void> {
+    const weather = await this.weatherService.fetchForDay(dayKey);
+    const settings = this.weatherService.settings();
+    if (!weather || !settings.enabled || weather.location !== placeLabel(settings.location)
+      || dayKey !== this.todayIso()) return;
+    const entry = this.entries()[dayKey] ?? { mood: null, themes: [], tasks: [] };
+    this.saveDay(dayKey, { ...entry, weather });
+  }
+
+  protected openSettings(): void {
+    this.dialog.open(SettingsDrawer, {
+      positionStrategy: this.overlay.position().global().left('0').top('0'),
+      width: 'min(20rem, 88vw)',
+      height: '100%',
+      maxWidth: '100vw',
+      backdropClass: 'cdk-overlay-dark-backdrop',
+      ariaLabel: 'Settings',
     });
   }
 
@@ -403,6 +460,7 @@ export class App implements AfterViewInit {
       ...Array.from({ length: MAX_TASKS }, (_, i) => `task_${i + 1}`),
     ];
     const rows = Object.entries(this.entries())
+      .filter(([, entry]) => hasLoggedData(entry))
       .sort(([dateA], [dateB]) => dateA.localeCompare(dateB))
       .map(([date, entry]) => {
         const themes = Array.from({ length: MAX_THEMES }, (_, i) => entry.themes[i] ?? '');
@@ -619,10 +677,13 @@ export class App implements AfterViewInit {
     this.openDay(cell);
   }
 
-  /** Stores the day, or deletes it when nothing is left (no mood, no themes, no tasks) */
+  /** Stores user data with existing weather metadata, or retains only weather when cleared. */
   private saveDay(iso: string, value: DayEntry | null): void {
     this.bulkResult.set(null);
-    const entry = normalizeEntry(value);
+    const existingWeather = this.entries()[iso]?.weather;
+    const entry = normalizeEntry(value
+      ? { ...value, ...(!value.weather && existingWeather ? { weather: existingWeather } : {}) }
+      : { weather: existingWeather });
     this.entries.update(all => {
       const next = { ...all };
       if (entry) next[iso] = entry;

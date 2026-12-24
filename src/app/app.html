@@ -1,6 +1,9 @@
 <!-- src/app/app.html: Main application template -->
 <div class="top-bar">
   <div class="top-bar-inner">
+    <button type="button" class="settings-drawer-button" aria-label="Open settings" title="Open settings" (click)="openSettings()">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+    </button>
     <span>Days logged {{ year() }}: <strong>{{ logged() }}</strong> of {{ daysInYear() }}</span>
     <div class="bar" role="progressbar" aria-label="Days logged"
          [attr.aria-valuenow]="logged()" aria-valuemin="0" [attr.aria-valuemax]="daysInYear()">
@@ -84,18 +87,27 @@
             <tr>
               @for (c of row.cells ?? []; track c.iso) {
                 <td [class.weekend]="c.weekend" [class.odd]="c.odd" [class.out]="!c.inYear"
-                    [class.today]="c.iso === todayIso" [class.selected]="selected().has(c.iso)"
+                    [class.today]="c.iso === todayIso()" [class.selected]="selected().has(c.iso)"
                     [class.clickable]="c.inYear" [attr.data-mood]="c.mood"
-                    [attr.tabindex]="c.inYear ? 0 : null" [title]="c.title"
+                    [attr.tabindex]="c.inYear ? 0 : null"
                     (click)="onCellClick(c, $event)" (keydown.enter)="onCellKey(c, $event)" (keydown.space)="onCellKey(c, $event)">
                   @if (c.mood; as mood) {
                     <app-mood-face class="face" [mood]="mood" />
                   }
                   <div class="day">
-                    <span class="n">{{ c.day }}{{ c.first || c.last ? ' ' + c.monthShort : '' }}</span>
-                    @if (c.themes.length) { <small class="themes">{{ c.themes.join(', ') }}</small> }
+                    <span class="n">
+                      @if (weatherService.settings().enabled) {
+                        @if (c.weather; as weather) {
+                          <app-weather-tooltip [weather]="weather" [dayKey]="c.iso" />
+                        }
+                      }
+                      <span>{{ c.day }}{{ c.first || c.last ? ' ' + c.monthShort : '' }}</span>
+                    </span>
+                    @if (c.themes.length) { 
+                      <small class="themes" [title]="c.title">{{ c.themes.join(', ') }}</small> 
+                    }
                     @for (t of c.tasks; track $index) {
-                      <small class="task" [attr.data-color]="t.color">{{ t.text }}</small>
+                      <small class="task" [attr.data-color]="t.color" [title]="c.title">{{ t.text }}</small>
                     }
                   </div>
                   @if (c.filled) {

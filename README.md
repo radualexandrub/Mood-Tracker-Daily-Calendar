@@ -2,7 +2,7 @@
 
 A static Angular app that shows a continuous year calendar where you log, for every day, your mood, up to 4 themes and up to 3 short tasks. Click a day, fill in a dialog, and the calendar cell shows a mood-colored background, a faint emoticon, the themes and the tasks.
 
-There is no backend and no server-side dependency. The build output is plain HTML, CSS and JS, therefore it runs on any static host. The data is stored in browser's `localStorage` and never sent anywhere.
+There is no backend and no server-side dependency. The build output is plain HTML, CSS and JS, therefore it runs on any static host. Mood data is stored in the browser's `localStorage` and never sent anywhere. The app separately requests the current day's forecast from Open-Meteo.
 
 Built with Angular 20 and Angular CDK (dialog). Node.js version 24.
 
@@ -18,6 +18,7 @@ Built with Angular 20 and Angular CDK (dialog). Node.js version 24.
 - **Import from JSON or CSV**: Choose to add/concatenate only new days, update imported days while keeping other logged days, or replace the imported years while deleting logged days missing from the file.
 - **Share a month by URL**: Choose a month in the share section to create a shorter link containing its logged moods, themes, tasks and task colors for the currently selected year. The link is copied automatically when browser clipboard access is available, and is also shown for manual copying.
 - **Clear a day**: the small X in a calendar cell deletes the mood, themes and tasks of that day.
+- **Today's weather**: a small condition icon and tooltip appear beside today's date. The daily forecast is fetched from Open-Meteo and saved as weather metadata in that date's local entry; weather does not count as a logged mood day. The settings drawer lets you disable requests or search for another location.
 - **Continuous year calendar**: one scrollable grid of Monday-to-Sunday weeks, with no gaps in the day numbering when a month ends. Months alternate between two slightly different backgrounds, the first and last day of each month carry a small label, and the weekday header stays pinned while you scroll.
 - **Month banners**: each month starts with a banner showing how many days are logged and how many days had each mood.
 - **Year navigation**: previous / next year buttons. The app remembers your last selected year.
@@ -87,12 +88,15 @@ Everything is kept in one `localStorage` key, `mood-tracker-entries`, as JSON ke
     "tasks": [
       { "text": "Cooked dinner", "color": "green" },
       { "text": "Didn't go outside", "color": "red" }
-    ]
+    ],
+    "weather": { "condition": "sunny", "temperatureC": 8.4, "location": "Bucharest, Romania" }
   }
 }
 ```
 
 Everything that enters the store goes through `normalizeEntry()` in `src/app/tracker.ts`, which drops unknown moods and colors, trims and shortens text, and caps the lists. JSON exports wrap `entries` with an `appId` and `version`; JSON and CSV imports are validated by `parseImport()` and `parseCsvImport()` respectively before they can be merged into the store.
+
+The optional `weather` property is saved with the current date, included in JSON exports, and validated when entries are loaded or imported. Weather preferences are stored separately in `localStorage["mood-tracker-weather"]`; the default location is Bucharest, Romania. Open-Meteo's public forecast and geocoding APIs require no key or account; the app sends the selected forecast coordinates and date, and sends search text only when a location search is submitted. Mood data is never sent. Forecasts use Celsius and daily average temperature. Attribution: [Open-Meteo](https://open-meteo.com/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Use the **JSON Export** or **CSV Export** buttons below the calendar to download all saved days across all years. JSON exports include the `appId`, format `version`, and date-keyed `entries`. CSV exports use one row per day with the columns `date`, `mood`, `theme_1`–`theme_4`, and `task_1`–`task_3`, so each theme and task can be edited directly in a spreadsheet. CSV imports expect this same column structure and accept comma-, semicolon-, or tab-separated files, including common localized date formats. Ambiguous slash dates are read as day/month/year. CSV tasks use the default color, while JSON preserves task colors. Export filenames include the app ID and the date of download.
 

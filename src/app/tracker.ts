@@ -22,11 +22,21 @@ export interface Task {
   color: TaskColor;
 }
 
-/** Everything stored for one day. An entry with no mood, no themes and no tasks is never stored. */
+export const WEATHER_CONDITIONS = ['sunny', 'cloudy', 'rainy', 'snowy'] as const;
+export type WeatherCondition = (typeof WEATHER_CONDITIONS)[number];
+
+export interface DayWeather {
+  condition: WeatherCondition;
+  temperatureC: number;
+  location: string;
+}
+
+/** Everything stored for one day. */
 export interface DayEntry {
   mood: Mood | null;
   themes: string[];
   tasks: Task[];
+  weather?: DayWeather;
 }
 
 /** Available task colors and their display labels. */
@@ -58,17 +68,35 @@ export const MAX_YEAR = 2100;
 const isMood = (value: unknown): value is Mood => MOODS.some(m => m.id === value);
 const isTaskColor = (value: unknown): value is TaskColor => TASK_COLORS.some(c => c.id === value);
 
+function normalizeWeather(value: unknown): DayWeather | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  const condition = WEATHER_CONDITIONS.find(item => item === raw['condition']);
+  if (!condition
+    || typeof raw['temperatureC'] !== 'number'
+    || !Number.isFinite(raw['temperatureC'])
+    || typeof raw['location'] !== 'string') {
+    return null;
+  }
+  return { condition, temperatureC: raw['temperatureC'], location: raw['location'].slice(0, 100) };
+}
+
+function hasLoggedContent(entry: DayEntry): boolean {
+  return !!entry.mood || entry.themes.length > 0 || entry.tasks.length > 0;
+}
+
 /**
  * The validation and cleanup boundary for values entering the day store.
  * Unknown moods become null, unknown task colors become `default`, and text is trimmed,
- * length-limited, and capped by the per-day item limits. Returns null when the day is empty.
+ * length-limited, and capped by the per-day item limits. Returns null when no valid data remains.
  * Used for dialog results, deletes, and data loaded from localStorage.
  */
 export function normalizeEntry(value: unknown): DayEntry | null {
   if (!value || typeof value !== 'object') return null;
-  const raw = value as { mood?: unknown; themes?: unknown; tasks?: unknown };
+  const raw = value as { mood?: unknown; themes?: unknown; tasks?: unknown; weather?: unknown };
 
   const mood = isMood(raw.mood) ? raw.mood : null;
+  const weather = normalizeWeather(raw.weather);
 
   const themes = Array.isArray(raw.themes)
     ? [...new Set(raw.themes
@@ -84,7 +112,9 @@ export function normalizeEntry(value: unknown): DayEntry | null {
     if (tasks.length === MAX_TASKS) break;
   }
 
-  return mood || themes.length || tasks.length ? { mood, themes, tasks } : null;
+  return mood || themes.length || tasks.length || weather
+    ? { mood, themes, tasks, ...(weather ? { weather } : {}) }
+    : null;
 }
 
 // ---------- Import / export ----------
@@ -360,8 +390,20 @@ export function mergeEntries(
 
   for (const { days } of years) {
     for (const [iso, entry] of Object.entries(days)) {
-      if (mode === 'add' && current[iso]) {
-        unchanged++;
+      const existing = current[iso];
+      if (mode === 'add' && existing) {
+        if (hasLoggedContent(existing) || !hasLoggedContent(entry)) {
+          unchanged++;
+          if (!existing.weather && entry.weather) {
+            entries[iso] = { ...existing, weather: entry.weather };
+          }
+        } else {
+          entries[iso] = {
+            ...entry,
+            ...(!entry.weather && existing.weather ? { weather: existing.weather } : {}),
+          };
+          added++;
+        }
         continue;
       }
       if (current[iso]) replaced++;
@@ -410,6 +452,7 @@ export function applyBulkThemes(
       mood: mood ?? existing?.mood ?? null,
       tasks: existing?.tasks ?? [],
       themes: next,
+      weather: existing?.weather,
     });
     const themesUnchanged = JSON.stringify(entry?.themes ?? []) === JSON.stringify(old);
     const moodUnchanged = (entry?.mood ?? null) === (existing?.mood ?? null);

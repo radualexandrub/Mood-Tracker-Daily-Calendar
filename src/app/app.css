@@ -56,6 +56,30 @@
   gap: 1rem;
   flex-wrap: wrap;
 }
+/* Settings drawer button in sticky top bar */
+.settings-drawer-button {
+  display: grid;
+  flex: 0 0 auto;
+  width: 1.8rem;
+  height: 1.8rem;
+  padding: 0.35rem;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--font-opposite-color) 12%, transparent);
+  color: inherit;
+}
+.settings-drawer-button:hover {
+  background: color-mix(in srgb, var(--font-opposite-color) 22%, transparent);
+}
+.settings-drawer-button svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
 .bar {
   flex: 1 1 140px;
   height: 8px;
@@ -304,6 +328,18 @@ table {
 .cal .day {
   position: relative;
   z-index: 1;
+}
+.cal .day .n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12rem;
+}
+.cal .weather-icon {
+  flex: none;
+  color: var(--primary);
+  font-size: 0.7rem;
+  line-height: 1;
 }
 
 .cal small {

@@ -1,0 +1,50 @@
+<header class="drawer-head">
+  <h2>Settings</h2>
+  <button type="button" class="close" aria-label="Close settings" title="Close" (click)="close()">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>
+  </button>
+</header>
+
+<div class="drawer-body">
+  <h3>Daily weather</h3>
+  <label class="toggle">
+    <input type="checkbox" [checked]="weather.settings().enabled" (change)="setEnabled($event)">
+    <span>Include daily weather</span>
+  </label>
+
+  <p class="current-location">Current location: <strong>{{ placeLabel(weather.settings().location) }}</strong></p>
+
+  <form class="search-form" (submit)="$event.preventDefault(); search()">
+    <label for="weather-location">Search for a location</label>
+    <div class="search-controls">
+      <input id="weather-location" type="search" autocomplete="off" [value]="searchText()"
+             (input)="updateSearchText($event)">
+      <button type="submit" [disabled]="searching() || !searchText().trim()">Search</button>
+    </div>
+  </form>
+
+  @if (searching()) {
+    <p class="status" role="status">Searching…</p>
+  } @else if (searchMessage()) {
+    <p class="status" role="status">{{ searchMessage() }}</p>
+  }
+
+  @if (results().length) {
+    <ul class="results" aria-label="Location search results">
+      @for (place of results(); track place.latitude + ',' + place.longitude) {
+        <li>
+          <button type="button" (click)="selectLocation(place)">
+            <strong>{{ place.name }}</strong>
+            @if (placeDetails(place)) { <small>{{ placeDetails(place) }}</small> }
+          </button>
+        </li>
+      }
+    </ul>
+  }
+
+  <p class="attribution">
+    Weather data by
+    <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>,
+    licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.
+  </p>
+</div>

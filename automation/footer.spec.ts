@@ -3,6 +3,9 @@ import { expect, test } from '@playwright/test';
 test('opens the author apps dialog from the footer link', async ({ page }) => {
   await page.goto('/');
 
+  await expect(page.getByRole('link', { name: 'Open-Meteo.com' }))
+    .toHaveAttribute('href', 'https://open-meteo.com/');
+
   const authorLink = page.getByRole('link', { name: 'Radu-Alexandru B.' });
   await expect(authorLink).toHaveAttribute('href', '#');
   await authorLink.click();
