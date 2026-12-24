@@ -45,7 +45,7 @@ interface SharedImport {
 function shareField(value: string): string {
   return value.replace(/_/g, ' ').trim();
 }
-/** Builds one URL value in the fixed order: date_mood_theme1-4_task1-3. */
+/** Builds one URL value in the fixed order: date_mood_theme1-4_task1-4. */
 function encodeSharedDay(iso: string, entry: DayEntry): string {
   const themes = [...entry.themes];
   while (themes.length < MAX_THEMES) themes.push('');
@@ -76,10 +76,10 @@ function parseShareParams(params: URLSearchParams): SharedImport {
 
   for (const value of params.getAll(SHARE_DAY_PARAM)) {
     const fields = value.split(SHARE_SEPARATOR);
-    if (fields.length !== 9) continue;
+    if (fields.length !== 9 && fields.length !== 10) continue;
     const [date, mood] = fields;
-    // date0_mood1_theme2_theme3_theme4_theme5_task6_task7_task8
-    // split is {0: date, 1: mood, 2-5: themes, 6-8: tasks}
+    // date0_mood1_theme2_theme3_theme4_theme5_task6_task7_task8_task9
+    // split is {0: date, 1: mood, 2-5: themes, 6-9: tasks}
     const tasksStart = 6;
     let iso = date;
     if (/^\d{2}-\d{2}$/.test(date) && year) iso = `${year}-${date}`;

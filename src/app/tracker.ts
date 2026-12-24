@@ -54,7 +54,7 @@ export const THEMES: string[] = [
 ];
 
 /** Maximum number of themes and tasks allowed on one day. */
-export const MAX_TASKS = 3;
+export const MAX_TASKS = 4;
 export const MAX_THEMES = 4;
 
 /** Maximum stored character lengths for task and theme text. */
@@ -227,7 +227,7 @@ export function parseCsvImport(text: string): ParsedImport {
     throw new ImportError('The CSV must have "theme_1" to "theme_4" columns.');
   }
   const taskColumns = Array.from({ length: MAX_TASKS }, (_, i) => columns.get(`task_${i + 1}`));
-  if (taskColumns.some(column => column === undefined)) {
+  if (taskColumns.slice(0, 3).some(column => column === undefined)) {
     throw new ImportError('The CSV must have "task_1" to "task_3" columns.');
   }
 
