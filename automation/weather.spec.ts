@@ -55,7 +55,15 @@ test('fetches and saves only today’s weather without counting weather-only day
     'aria-label',
     'Show weather details: Sunny, 12 °C · Bucharest, Romania',
   );
-  await expect(page.locator('.cal td:not(.today) .weather-icon')).toHaveCount(0);
+  const savedWeatherTrigger = page.getByRole('button', {
+    name: 'Show weather details: Cloudy, 8 °C · Bucharest, Romania',
+  });
+  await expect(savedWeatherTrigger).toHaveCount(1);
+  await savedWeatherTrigger.click();
+  await expect(page.getByRole('tooltip')).toContainText('Cloudy · 8 °C average');
+  await expect(page.getByRole('tooltip')).toContainText('Bucharest, Romania');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
   expect(forecastRequests).toBe(1);
   const weatherTrigger = todayCell.locator('.weather-icon');

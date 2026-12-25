@@ -41,8 +41,10 @@
   </p>
 
   <nav class="months-nav" aria-label="Jump to month">
-    @for (m of months(); track m.index) {
-      <button type="button" [title]="m.logged + ' of ' + m.daysInMonth + ' days logged'" (click)="goTo(m.index)">{{ m.name }}</button>
+    @for (monthHeader of months(); track monthHeader.index) {
+      <button type="button" [title]="monthHeader.logged + ' of ' + monthHeader.daysInMonth + ' days logged'" (click)="goTo(monthHeader.index)">
+        {{ monthHeader.name }}
+      </button>
     }
   </nav>
 
@@ -64,26 +66,28 @@
       </thead>
       <tbody>
         @for (row of rows(); track row.key) {
-          @if (row.month; as m) {
+          <!-- Row for month header -->
+          @if (row.month; as monthHeader) {
             <tr class="month-row" [id]="row.key">
               <td colspan="7">
                 <div class="banner">
-                  <strong>{{ m.name }} {{ year() }}</strong>
+                  <strong>{{ monthHeader.name }} {{ year() }}</strong>
                   <span class="banner-stats">
-                    <span>Days logged: <strong>{{ m.logged }}</strong> of {{ m.daysInMonth }}</span>
+                    <span>Days logged: <strong>{{ monthHeader.logged }}</strong> of {{ monthHeader.daysInMonth }}</span>
                     @for (mood of moods; track mood.id) {
                       <span class="mood-count" [attr.data-mood]="mood.id" [title]="mood.label">
-                        <app-mood-face [mood]="mood.id" /> {{ m.moods[mood.id] }}
+                        <app-mood-face [mood]="mood.id" /> {{ monthHeader.moods[mood.id] }}
                       </span>
                     }
-                    <app-theme-counts-tooltip [tooltipId]="'theme-counts-' + m.index"
-                                              [triggerLabel]="'Show theme counts for ' + m.name"
-                                              [counts]="m.themes" />
+                    <app-theme-counts-tooltip [tooltipId]="'theme-counts-' + monthHeader.index"
+                                              [triggerLabel]="'Show theme counts for ' + monthHeader.name"
+                                              [counts]="monthHeader.themes" />
                   </span>
                 </div>
               </td>
             </tr>
           } @else {
+            <!-- Row for calendar cells -->
             <tr>
               @for (c of row.cells ?? []; track c.iso) {
                 <td [class.weekend]="c.weekend" [class.odd]="c.odd" [class.out]="!c.inYear"

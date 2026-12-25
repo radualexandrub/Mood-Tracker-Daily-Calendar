@@ -364,10 +364,7 @@ export class App implements AfterViewInit {
         mood: entry?.mood ?? null,
         themes: entry?.themes ?? [],
         tasks: entry?.tasks ?? [],
-        weather: iso === this.todayIso()
-          && entry?.weather?.location === placeLabel(this.weatherService.settings().location)
-          ? entry.weather
-          : undefined,
+        weather: entry?.weather,
         filled: hasLoggedData(entry),
         title: inYear ? describe(entry) : '',
         first: inYear && date.getDate() === 1,
