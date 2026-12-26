@@ -5,6 +5,17 @@ function dateKey(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+function datesInRange(from: string, to: string): string[] {
+  const dates: string[] = [];
+  const date = new Date(`${from}T00:00:00Z`);
+  const last = new Date(`${to}T00:00:00Z`);
+  while (date <= last) {
+    dates.push(date.toISOString().slice(0, 10));
+    date.setUTCDate(date.getUTCDate() + 1);
+  }
+  return dates;
+}
+
 test('fetches and saves only today’s weather without counting weather-only days', async ({ page }) => {
   const today = new Date();
   const todayKey = dateKey(today);
@@ -184,6 +195,265 @@ test('searches for and saves a weather location', async ({ page }) => {
     'Show weather details: Sunny, 16 °C · Paris, France',
   );
   expect(forecastRequests).toBe(1);
+  const settings = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}'), 'mood-tracker-weather');
+  expect(settings.location).toMatchObject({ name: 'Paris', country: 'France' });
+});
+
+test('retrieves only consecutive missing past-weather ranges and can undo the batch', async ({ page }) => {
+  const initialEntries = {
+    '2022-01-02': {
+      mood: null,
+      themes: [],
+      tasks: [],
+      weather: { condition: 'cloudy', temperatureC: 3, location: 'Saved location' },
+    },
+    '2022-01-03': { mood: 'happy', themes: ['Work'], tasks: [] },
+    '2022-01-04': {
+      mood: null,
+      themes: [],
+      tasks: [],
+      weather: { condition: 'rainy', temperatureC: 4, location: 'Saved location' },
+    },
+  };
+  const requestedRanges: Array<[string | null, string | null]> = [];
+  await page.addInitScript(({ savedEntries }) => {
+    localStorage.setItem('mood-tracker-entries', JSON.stringify(savedEntries));
+  }, { savedEntries: initialEntries });
+
+  await page.route('https://api.open-meteo.com/v1/forecast**', route => route.fulfill({
+    json: { daily: { time: [], temperature_2m_mean: [] } },
+  }));
+  await page.route('https://historical-forecast-api.open-meteo.com/v1/forecast**', async route => {
+    const url = new URL(route.request().url());
+    const from = url.searchParams.get('start_date');
+    const to = url.searchParams.get('end_date');
+    requestedRanges.push([from, to]);
+    const time = datesInRange(from!, to!);
+    await route.fulfill({
+      json: {
+        daily: {
+          time,
+          temperature_2m_mean: time.map(() => 10),
+          precipitation_sum: time.map(() => 0),
+          snowfall_sum: time.map(() => 0),
+          sunshine_duration: time.map(() => 30000),
+          daylight_duration: time.map(() => 40000),
+        },
+      },
+    });
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open settings' }).click();
+  const month = page.getByLabel('Month to retrieve');
+  await month.fill('2022-01');
+  await expect(page.getByText(/29 past days without weather/)).toBeVisible();
+  await page.getByRole('button', { name: 'Retrieve past weather data' }).click();
+  await expect(page.getByRole('status')).toContainText('Added weather for 29 days.');
+  expect(requestedRanges).toEqual([
+    ['2022-01-01', '2022-01-01'],
+    ['2022-01-03', '2022-01-03'],
+    ['2022-01-05', '2022-01-31'],
+  ]);
+
+  let saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}'), 'mood-tracker-entries');
+  expect(saved['2022-01-02'].weather).toEqual(initialEntries['2022-01-02'].weather);
+  expect(saved['2022-01-04'].weather).toEqual(initialEntries['2022-01-04'].weather);
+  expect(saved['2022-01-03']).toMatchObject({ mood: 'happy', themes: ['Work'], weather: { condition: 'sunny' } });
+  expect(Object.keys(saved).filter(key => key.startsWith('2022-01-') && saved[key].weather)).toHaveLength(31);
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}'), 'mood-tracker-entries');
+  expect(Object.keys(saved).filter(key => key.startsWith('2022-01-') && saved[key].weather)).toHaveLength(2);
+  expect(saved['2022-01-03']).toEqual(initialEntries['2022-01-03']);
+  expect(requestedRanges).toHaveLength(3);
+});
+
+test('keeps successful ranges on failure and retry requests only remaining gaps', async ({ page }) => {
+  const initialEntries = {
+    '2022-01-02': {
+      mood: null,
+      themes: [],
+      tasks: [],
+      weather: { condition: 'cloudy', temperatureC: 3, location: 'Bucharest, Romania' },
+    },
+    '2022-01-04': {
+      mood: null,
+      themes: [],
+      tasks: [],
+      weather: { condition: 'cloudy', temperatureC: 3, location: 'Bucharest, Romania' },
+    },
+  };
+  const requestedRanges: Array<[string | null, string | null]> = [];
+  let failSecondRange = true;
+  await page.addInitScript(({ savedEntries }) => {
+    localStorage.setItem('mood-tracker-entries', JSON.stringify(savedEntries));
+  }, { savedEntries: initialEntries });
+
+  await page.route('https://api.open-meteo.com/v1/forecast**', route => route.fulfill({
+    json: { daily: { time: [], temperature_2m_mean: [] } },
+  }));
+  await page.route('https://historical-forecast-api.open-meteo.com/v1/forecast**', async route => {
+    const url = new URL(route.request().url());
+    const range: [string | null, string | null] = [
+      url.searchParams.get('start_date'),
+      url.searchParams.get('end_date'),
+    ];
+    requestedRanges.push(range);
+    if (failSecondRange && range[0] === '2022-01-03') {
+      await route.fulfill({ status: 503, body: 'Unavailable' });
+      return;
+    }
+    const time = datesInRange(range[0]!, range[1]!);
+    await route.fulfill({
+      json: {
+        daily: {
+          time,
+          temperature_2m_mean: time.map(() => 10),
+          precipitation_sum: time.map(() => 0),
+          snowfall_sum: time.map(() => 0),
+          sunshine_duration: time.map(() => 30000),
+          daylight_duration: time.map(() => 40000),
+        },
+      },
+    });
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open settings' }).click();
+  await page.getByLabel('Month to retrieve').fill('2022-01');
+  await page.getByRole('button', { name: 'Retrieve past weather data' }).click();
+  await expect(page.getByRole('status')).toContainText('Added weather for 1 day.');
+  await expect(page.getByRole('status')).toContainText('request failed');
+
+  let saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}'), 'mood-tracker-entries');
+  expect(saved['2022-01-01'].weather).toBeDefined();
+  expect(saved['2022-01-03']).toBeUndefined();
+  failSecondRange = false;
+
+  await page.getByRole('button', { name: 'Retrieve past weather data' }).click();
+  await expect(page.getByRole('status')).toContainText('Added weather for 28 days.');
+  expect(requestedRanges).toEqual([
+    ['2022-01-01', '2022-01-01'],
+    ['2022-01-03', '2022-01-03'],
+    ['2022-01-03', '2022-01-03'],
+    ['2022-01-05', '2022-01-31'],
+  ]);
+  saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}'), 'mood-tracker-entries');
+  expect(Object.keys(saved).filter(key => key.startsWith('2022-01-') && saved[key].weather)).toHaveLength(31);
+});
+
+test('discards pending past weather when weather is disabled during retrieval', async ({ page }) => {
+  const initialEntries: Record<string, object> = {};
+  for (const day of datesInRange('2022-01-01', '2022-01-31')) {
+    if (day !== '2022-01-15') {
+      initialEntries[day] = {
+        mood: null,
+        themes: [],
+        tasks: [],
+        weather: { condition: 'sunny', temperatureC: 10, location: 'Bucharest, Romania' },
+      };
+    }
+  }
+  let historicalRequests = 0;
+  await page.addInitScript(({ savedEntries }) => {
+    localStorage.setItem('mood-tracker-entries', JSON.stringify(savedEntries));
+  }, { savedEntries: initialEntries });
+  await page.route('https://api.open-meteo.com/v1/forecast**', route => route.fulfill({
+    json: { daily: { time: [], temperature_2m_mean: [] } },
+  }));
+  await page.route('https://historical-forecast-api.open-meteo.com/v1/forecast**', async route => {
+    historicalRequests++;
+    await new Promise(resolve => setTimeout(resolve, 200));
+    await route.fulfill({
+      json: {
+        daily: {
+          time: ['2022-01-15'],
+          temperature_2m_mean: [10],
+          precipitation_sum: [0],
+          snowfall_sum: [0],
+          sunshine_duration: [30000],
+          daylight_duration: [40000],
+        },
+      },
+    });
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open settings' }).click();
+  await page.getByLabel('Month to retrieve').fill('2022-01');
+  await expect(page.getByText(/1 past day without weather/)).toBeVisible();
+  await page.getByRole('button', { name: 'Retrieve past weather data' }).click();
+  await expect(page.getByRole('button', { name: 'Retrieving…' })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Include daily weather' }).uncheck();
+
+  await expect(page.getByRole('status')).toContainText('No weather data was available');
+  await expect(page.getByText(/1 past day without weather/)).toBeVisible();
+  expect(historicalRequests).toBe(1);
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}'), 'mood-tracker-entries');
+  expect(saved['2022-01-15']).toBeUndefined();
+});
+
+test('discards pending past weather when the selected location changes', async ({ page }) => {
+  const initialEntries: Record<string, object> = {};
+  for (const day of datesInRange('2022-01-01', '2022-01-31')) {
+    if (day !== '2022-01-15') {
+      initialEntries[day] = {
+        mood: null,
+        themes: [],
+        tasks: [],
+        weather: { condition: 'sunny', temperatureC: 10, location: 'Bucharest, Romania' },
+      };
+    }
+  }
+  let historicalRequests = 0;
+  await page.addInitScript(({ savedEntries }) => {
+    localStorage.setItem('mood-tracker-entries', JSON.stringify(savedEntries));
+  }, { savedEntries: initialEntries });
+  await page.route('https://api.open-meteo.com/v1/forecast**', route => route.fulfill({
+    json: { daily: { time: [], temperature_2m_mean: [] } },
+  }));
+  await page.route('https://geocoding-api.open-meteo.com/v1/search**', route => route.fulfill({
+    json: {
+      results: [{
+        name: 'Paris',
+        country: 'France',
+        latitude: 48.8566,
+        longitude: 2.3522,
+      }],
+    },
+  }));
+  await page.route('https://historical-forecast-api.open-meteo.com/v1/forecast**', async route => {
+    historicalRequests++;
+    await new Promise(resolve => setTimeout(resolve, 200));
+    await route.fulfill({
+      json: {
+        daily: {
+          time: ['2022-01-15'],
+          temperature_2m_mean: [10],
+          precipitation_sum: [0],
+          snowfall_sum: [0],
+          sunshine_duration: [30000],
+          daylight_duration: [40000],
+        },
+      },
+    });
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open settings' }).click();
+  await page.getByLabel('Month to retrieve').fill('2022-01');
+  await page.getByRole('button', { name: 'Retrieve past weather data' }).click();
+  await expect(page.getByRole('button', { name: 'Retrieving…' })).toBeVisible();
+  await page.getByLabel('Search for a location').fill('Paris');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.locator('.results button').filter({ hasText: 'Paris' }).click();
+
+  await expect(page.getByRole('status')).toContainText('No weather data was available');
+  await expect(page.getByText(/1 past day without weather/)).toBeVisible();
+  expect(historicalRequests).toBe(1);
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}'), 'mood-tracker-entries');
+  expect(saved['2022-01-15']).toBeUndefined();
   const settings = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}'), 'mood-tracker-weather');
   expect(settings.location).toMatchObject({ name: 'Paris', country: 'France' });
 });
