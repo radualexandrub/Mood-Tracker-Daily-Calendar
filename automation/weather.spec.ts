@@ -199,6 +199,74 @@ test('searches for and saves a weather location', async ({ page }) => {
   expect(settings.location).toMatchObject({ name: 'Paris', country: 'France' });
 });
 
+test('uses distinct condition colors and identifies extreme heat', async ({ page }) => {
+  const today = new Date();
+  const entries: Record<string, object> = {};
+  const conditions = ['sunny', 'cloudy', 'rainy', 'snowy'] as const;
+  conditions.forEach((condition, index) => {
+    const day = new Date(today);
+    day.setDate(day.getDate() - index - 1);
+    entries[dateKey(day)] = {
+      mood: null,
+      themes: [],
+      tasks: [],
+      weather: {
+        condition,
+        temperatureC: 10 + index,
+        location: 'Bucharest, Romania',
+      },
+    };
+  });
+
+  await page.addInitScript(({ savedEntries }) => {
+    localStorage.setItem('mood-tracker-entries', JSON.stringify(savedEntries));
+  }, { savedEntries: entries });
+  await page.route('https://api.open-meteo.com/v1/forecast**', route => route.fulfill({
+    json: {
+      daily: {
+        temperature_2m_mean: [38],
+        precipitation_sum: [0],
+        snowfall_sum: [0],
+        sunshine_duration: [30000],
+        daylight_duration: [40000],
+      },
+    },
+  }));
+
+  await page.goto('/');
+  const icons = page.locator('button.weather-trigger[data-weather]');
+  await expect(icons).toHaveCount(5);
+  await expect(page.locator('.cal td.today button.weather-trigger')).toHaveAttribute(
+    'data-weather',
+    'heat',
+  );
+
+  const actualColors = await icons.evaluateAll(elements => Object.fromEntries(
+    elements.map(element => [
+      element.getAttribute('data-weather'),
+      getComputedStyle(element).color,
+    ]),
+  ));
+  const expectedColors = await page.evaluate(() => {
+    const resolve = (color: string) => {
+      const probe = document.createElement('span');
+      probe.style.color = color;
+      document.body.append(probe);
+      const computed = getComputedStyle(probe).color;
+      probe.remove();
+      return computed;
+    };
+    return {
+      sunny: resolve('var(--task-yellow)'),
+      cloudy: resolve('var(--muted)'),
+      rainy: resolve('hsl(210 55% 52%)'),
+      snowy: resolve('hsl(195 60% 55%)'),
+      heat: resolve('var(--task-red)'),
+    };
+  });
+  expect(actualColors).toEqual(expectedColors);
+});
+
 test('retrieves only consecutive missing past-weather ranges and can undo the batch', async ({ page }) => {
   const initialEntries = {
     '2022-01-02': {
@@ -248,7 +316,7 @@ test('retrieves only consecutive missing past-weather ranges and can undo the ba
   const month = page.getByLabel('Month to retrieve');
   await month.fill('2022-01');
   await expect(page.getByText(/29 past days without weather/)).toBeVisible();
-  await page.getByRole('button', { name: 'Retrieve past weather data' }).click();
+  await page.getByRole('button', { name: 'Retrieve past weather' }).click();
   await expect(page.getByRole('status')).toContainText('Added weather for 29 days.');
   expect(requestedRanges).toEqual([
     ['2022-01-01', '2022-01-01'],
@@ -322,7 +390,7 @@ test('keeps successful ranges on failure and retry requests only remaining gaps'
   await page.goto('/');
   await page.getByRole('button', { name: 'Open settings' }).click();
   await page.getByLabel('Month to retrieve').fill('2022-01');
-  await page.getByRole('button', { name: 'Retrieve past weather data' }).click();
+  await page.getByRole('button', { name: 'Retrieve past weather' }).click();
   await expect(page.getByRole('status')).toContainText('Added weather for 1 day.');
   await expect(page.getByRole('status')).toContainText('request failed');
 
@@ -331,7 +399,7 @@ test('keeps successful ranges on failure and retry requests only remaining gaps'
   expect(saved['2022-01-03']).toBeUndefined();
   failSecondRange = false;
 
-  await page.getByRole('button', { name: 'Retrieve past weather data' }).click();
+  await page.getByRole('button', { name: 'Retrieve past weather' }).click();
   await expect(page.getByRole('status')).toContainText('Added weather for 28 days.');
   expect(requestedRanges).toEqual([
     ['2022-01-01', '2022-01-01'],
@@ -356,6 +424,10 @@ test('discards pending past weather when weather is disabled during retrieval', 
     }
   }
   let historicalRequests = 0;
+  let releaseHistoricalResponse!: () => void;
+  const historicalResponseReleased = new Promise<void>(resolve => {
+    releaseHistoricalResponse = resolve;
+  });
   await page.addInitScript(({ savedEntries }) => {
     localStorage.setItem('mood-tracker-entries', JSON.stringify(savedEntries));
   }, { savedEntries: initialEntries });
@@ -364,7 +436,7 @@ test('discards pending past weather when weather is disabled during retrieval', 
   }));
   await page.route('https://historical-forecast-api.open-meteo.com/v1/forecast**', async route => {
     historicalRequests++;
-    await new Promise(resolve => setTimeout(resolve, 200));
+    await historicalResponseReleased;
     await route.fulfill({
       json: {
         daily: {
@@ -383,9 +455,10 @@ test('discards pending past weather when weather is disabled during retrieval', 
   await page.getByRole('button', { name: 'Open settings' }).click();
   await page.getByLabel('Month to retrieve').fill('2022-01');
   await expect(page.getByText(/1 past day without weather/)).toBeVisible();
-  await page.getByRole('button', { name: 'Retrieve past weather data' }).click();
-  await expect(page.getByRole('button', { name: 'Retrieving…' })).toBeVisible();
+  await page.getByRole('button', { name: 'Retrieve past weather' }).click();
+  await expect(page.getByRole('button', { name: 'Retrieving...' })).toBeVisible();
   await page.getByRole('checkbox', { name: 'Include daily weather' }).uncheck();
+  releaseHistoricalResponse();
 
   await expect(page.getByRole('status')).toContainText('No weather data was available');
   await expect(page.getByText(/1 past day without weather/)).toBeVisible();
@@ -407,6 +480,10 @@ test('discards pending past weather when the selected location changes', async (
     }
   }
   let historicalRequests = 0;
+  let releaseHistoricalResponse!: () => void;
+  const historicalResponseReleased = new Promise<void>(resolve => {
+    releaseHistoricalResponse = resolve;
+  });
   await page.addInitScript(({ savedEntries }) => {
     localStorage.setItem('mood-tracker-entries', JSON.stringify(savedEntries));
   }, { savedEntries: initialEntries });
@@ -425,7 +502,7 @@ test('discards pending past weather when the selected location changes', async (
   }));
   await page.route('https://historical-forecast-api.open-meteo.com/v1/forecast**', async route => {
     historicalRequests++;
-    await new Promise(resolve => setTimeout(resolve, 200));
+    await historicalResponseReleased;
     await route.fulfill({
       json: {
         daily: {
@@ -443,11 +520,12 @@ test('discards pending past weather when the selected location changes', async (
   await page.goto('/');
   await page.getByRole('button', { name: 'Open settings' }).click();
   await page.getByLabel('Month to retrieve').fill('2022-01');
-  await page.getByRole('button', { name: 'Retrieve past weather data' }).click();
-  await expect(page.getByRole('button', { name: 'Retrieving…' })).toBeVisible();
+  await page.getByRole('button', { name: 'Retrieve past weather' }).click();
+  await expect(page.getByRole('button', { name: 'Retrieving...' })).toBeVisible();
   await page.getByLabel('Search for a location').fill('Paris');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.locator('.results button').filter({ hasText: 'Paris' }).click();
+  releaseHistoricalResponse();
 
   await expect(page.getByRole('status')).toContainText('No weather data was available');
   await expect(page.getByText(/1 past day without weather/)).toBeVisible();

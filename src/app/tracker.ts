@@ -22,7 +22,7 @@ export interface Task {
   color: TaskColor;
 }
 
-export const WEATHER_CONDITIONS = ['sunny', 'cloudy', 'rainy', 'snowy'] as const;
+export const WEATHER_CONDITIONS = ['sunny', 'cloudy', 'rainy', 'snowy', 'heat'] as const;
 export type WeatherCondition = (typeof WEATHER_CONDITIONS)[number];
 
 export interface DayWeather {

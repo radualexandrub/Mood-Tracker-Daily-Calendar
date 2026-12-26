@@ -13,10 +13,16 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--primary);
+  color: var(--muted);
   font-size: 0.68rem;
   line-height: 1;
 }
+
+.weather-trigger[data-weather='sunny'] { color: var(--task-yellow); }
+.weather-trigger[data-weather='cloudy'] { color: var(--muted); }
+.weather-trigger[data-weather='rainy'] { color: hsl(210 55% 52%); }
+.weather-trigger[data-weather='snowy'] { color: hsl(195 60% 55%); }
+.weather-trigger[data-weather='heat'] { color: var(--task-red); }
 
 .weather-icon:hover,
 .weather-icon:focus-visible {

@@ -9,6 +9,7 @@ const WEATHER_ICONS: Record<WeatherCondition, typeof faSun> = {
   cloudy: faCloud,
   rainy: faCloudRain,
   snowy: faSnowflake,
+  heat: faSun,
 };
 
 @Component({

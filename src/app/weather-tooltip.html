@@ -1,4 +1,6 @@
-<button type="button" class="weather-icon" [attr.data-condition]="weather().condition"
+<button type="button" class="weather-icon weather-trigger"
+        [attr.data-condition]="weather().condition" 
+        [attr.data-weather]="weather().condition"
         [attr.aria-label]="'Show weather details: ' + description()"
         [attr.aria-expanded]="isOpen()"
         [attr.aria-controls]="isOpen() ? tooltipId() : null"

@@ -63,8 +63,9 @@ function dailyNumber(daily: Record<string, unknown>, key: string, index: number)
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
-/** Derives the simplified condition, checking snow and rain before sunshine. */
-function conditionFor(daily: Record<string, unknown>, index: number): WeatherCondition {
+/** Derives the simplified condition, prioritizing heat, snow, and rain before sunshine. */
+function conditionFor(daily: Record<string, unknown>, index: number, temperatureC: number): WeatherCondition {
+  if (temperatureC > 36) return 'heat';
   if (dailyNumber(daily, 'snowfall_sum', index) >= 0.5) return 'snowy';
   if (dailyNumber(daily, 'precipitation_sum', index) >= 1) return 'rainy';
   const daylight = dailyNumber(daily, 'daylight_duration', index);
@@ -83,7 +84,7 @@ function weatherFromDaily(
     : undefined;
   if (typeof temperature !== 'number' || !Number.isFinite(temperature)) return null;
   return {
-    condition: conditionFor(daily, index),
+    condition: conditionFor(daily, index, temperature),
     temperatureC: Math.round(temperature * 10) / 10,
     location: placeLabel(place),
   };
