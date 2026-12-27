@@ -13,10 +13,16 @@
   </svg>
 </button>
 
+
+<!-- Optimization: CDK handles outside clicks and Escape while the tooltip is open, 
+     avoiding document listeners on every tooltip. 
+     Stop clicks inside the popup from reaching the page. -->
 <ng-template cdkConnectedOverlay
              [cdkConnectedOverlayOrigin]="trigger"
              [cdkConnectedOverlayOpen]="isOpen()"
-             [cdkConnectedOverlayPositions]="positions">
+             [cdkConnectedOverlayPositions]="positions"
+             (overlayOutsideClick)="closeOnOutsideClick()"
+             (overlayKeydown)="onOverlayKeydown($event)">
   <div class="theme-counts-popup" role="tooltip" [id]="tooltipId()"
        (click)="$event.stopPropagation()">
     {{ title() }}

@@ -1,5 +1,5 @@
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
-import { Component, ElementRef, HostListener, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, input, signal } from '@angular/core';
 
 @Component({
   selector: 'app-theme-counts-tooltip',
@@ -30,7 +30,6 @@ export class ThemeCountsTooltip {
     { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -6 },
   ];
 
-  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private lastPointerType: string | null = null;
 
   onPointerDown(event: PointerEvent): void {
@@ -52,18 +51,11 @@ export class ThemeCountsTooltip {
     this.lastPointerType = null;
   }
 
-  @HostListener('document:click', ['$event'])
-  closeOnOutsideClick(event: MouseEvent): void {
-    const target = event.target;
-    if (target instanceof Node && !this.isTriggerTarget(target)) this.isOpen.set(false);
-  }
-
-  @HostListener('document:keydown.escape')
-  closeOnEscape(): void {
+  closeOnOutsideClick(): void {
     this.isOpen.set(false);
   }
 
-  private isTriggerTarget(target: Node): boolean {
-    return this.element.nativeElement.contains(target);
+  onOverlayKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') this.isOpen.set(false);
   }
 }

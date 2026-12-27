@@ -30,6 +30,8 @@ test('shows the four mood trends across all twelve months', async ({ page }) => 
   await page.getByRole('button', { name: 'Show mood counts for Jan' }).click();
   await expect(page.getByRole('tooltip')).toContainText('Jan: 1 day');
   await expect(page.getByRole('tooltip')).toContainText('Happy: 1');
+  await page.getByRole('heading', { name: /Mood Tracker & Daily Calendar/ }).click();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
 });
 
 test('filters theme counts by month and shows yearly theme counts', async ({ page }) => {

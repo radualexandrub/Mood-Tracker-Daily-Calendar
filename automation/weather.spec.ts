@@ -73,6 +73,10 @@ test('fetches and saves only today’s weather without counting weather-only day
   await savedWeatherTrigger.click();
   await expect(page.getByRole('tooltip')).toContainText('Cloudy · 8 °C average');
   await expect(page.getByRole('tooltip')).toContainText('Bucharest, Romania');
+  await page.getByRole('heading', { name: /Mood Tracker & Daily Calendar/ }).click();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await savedWeatherTrigger.click();
+  await expect(page.getByRole('tooltip')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
