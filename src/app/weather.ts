@@ -65,7 +65,7 @@ function dailyNumber(daily: Record<string, unknown>, key: string, index: number)
 
 /** Derives the simplified condition, prioritizing heat, snow, and rain before sunshine. */
 function conditionFor(daily: Record<string, unknown>, index: number, temperatureC: number): WeatherCondition {
-  if (temperatureC > 28) return 'heat'; // average daily temperature above 28 °C is considered a heatwave
+  if (temperatureC >= 28) return 'heat'; // average daily temperature above 28 °C is considered a heatwave
   if (dailyNumber(daily, 'snowfall_sum', index) >= 0.5) return 'snowy';
   if (dailyNumber(daily, 'precipitation_sum', index) >= 1) return 'rainy';
   const daylight = dailyNumber(daily, 'daylight_duration', index);

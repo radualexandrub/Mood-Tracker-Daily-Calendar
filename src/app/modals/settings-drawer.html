@@ -49,28 +49,39 @@
            [value]="month()" [disabled]="retrievingPastWeather()" (change)="updateMonth($event)">
     <p class="past-weather-info">
       {{ missing() }} past day{{ missing() === 1 ? '' : 's' }} without weather ·
-      {{ placeLabel(weather.settings().location) }}
+      {{ existingWeather() }} with saved weather · {{ placeLabel(weather.settings().location) }}
     </p>
+    <label class="overwrite-weather toggle">
+      <input type="checkbox" [checked]="overwriteExisting()" [disabled]="retrievingPastWeather()"
+             (change)="setOverwriteExisting($event)">
+      <span>Overwrite existing weather for this month</span>
+    </label>
     <button type="button" class="retrieve-button"
-            [disabled]="retrievingPastWeather() || missing() === 0 || !weather.settings().enabled || month() < minimumMonth"
+            [disabled]="retrievingPastWeather()
+              || (missing() === 0 && (!overwriteExisting() || existingWeather() === 0))
+              || !weather.settings().enabled || month() < minimumMonth"
             (click)="retrievePastWeather()">
-      {{ retrievingPastWeather() ? 'Retrieving...' : 'Retrieve past weather' }}
+      {{ retrievingPastWeather() ? 'Retrieving...' : overwriteExisting() ? 'Retrieve and overwrite month' : 'Retrieve past weather' }}
     </button>
     @if (pastWeatherResult(); as result) {
       <div class="past-weather-result" role="status">
         @if (result.added) {
           <span>Added weather for {{ result.added }} day{{ result.added === 1 ? '' : 's' }}.</span>
-        } @else if (!result.failed) {
-          <span>No weather data was available for the missing days.</span>
+        }
+        @if (result.updated) {
+          <span>Updated weather for {{ result.updated }} day{{ result.updated === 1 ? '' : 's' }}.</span>
+        }
+        @if (!result.added && !result.updated && !result.failed) {
+          <span>No weather data was available for the selected month.</span>
         }
         @if (result.failed) {
           <span>
-            @if (result.added) { Some data was added before a request failed. }
+            @if (result.added || result.updated) { Some data was changed before a request failed. }
             @else { A request failed. }
-            Try again to retrieve the remaining days.
+            Try again to retrieve the remaining weather.
           </span>
         }
-        @if (result.added && canUndoPastWeather()) {
+        @if ((result.added || result.updated) && canUndoPastWeather()) {
           <button type="button" class="undo-past-weather" (click)="undoPastWeather()">Undo</button>
         }
       </div>

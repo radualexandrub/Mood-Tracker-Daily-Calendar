@@ -40,6 +40,11 @@ interface SharedImport {
   month: number | null;
 }
 
+interface PastWeatherUndo {
+  previous: DayWeather | undefined;
+  applied: DayWeather;
+}
+
 /** Add `_`-based URL encoding: 
  * Replace "_" with " " and trim leading/trailing whitespace */
 function shareField(value: string): string {
@@ -126,6 +131,8 @@ const parse = (iso: string) => {
 };
 const isWeekend = (date: Date) => date.getDay() === 0 || date.getDay() === 6;
 const shortMonth = (m: number) => MONTHS[m].slice(0, 3);
+const sameWeather = (a: DayWeather, b: DayWeather) =>
+  a.condition === b.condition && a.temperatureC === b.temperatureC && a.location === b.location;
 
 /** Quotes a CSV field and prevents Excel from interpreting labels as formulas. */
 function csvCell(value: string): string {
@@ -278,7 +285,7 @@ export class App implements AfterViewInit {
 
   /** Single source of truth for all saved days; every write is normalized before updating it */
   private readonly entries = signal<Record<string, DayEntry>>(loadEntries());
-  private weatherBackfillUndo = new Map<string, DayWeather>();
+  private weatherBackfillUndo = new Map<string, PastWeatherUndo>();
   private weatherBackfillRunning = false;
   /** Read-only view for components that only display saved days. */
   readonly entriesView = this.entries.asReadonly();
@@ -428,8 +435,8 @@ export class App implements AfterViewInit {
   protected openSettings(): void {
     this.dialog.open(SettingsDrawer, {
       data: {
-        missingDays: month => this.missingPastWeatherDays(month),
-        retrievePastWeather: month => this.retrievePastWeather(month),
+        weatherCounts: month => this.pastWeatherCounts(month),
+        retrievePastWeather: (month, overwriteExisting) => this.retrievePastWeather(month, overwriteExisting),
         canUndoPastWeather: () => this.weatherBackfillUndo.size > 0,
         undoPastWeather: () => this.undoPastWeather(),
       } satisfies SettingsDrawerData,
@@ -442,7 +449,7 @@ export class App implements AfterViewInit {
     });
   }
 
-  private missingPastWeatherDays(month: string): string[] {
+  private pastWeatherDays(month: string): string[] {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)
       || month < '2022-01'
       || month > this.todayIso().slice(0, 7)) return [];
@@ -450,26 +457,37 @@ export class App implements AfterViewInit {
     const [year, monthNumber] = month.split('-').map(Number);
     const daysInMonth = new Date(year, monthNumber, 0).getDate();
     const today = this.todayIso();
-    const entries = this.entries();
-    const missing: string[] = [];
+    const days: string[] = [];
     for (let day = 1; day <= daysInMonth; day++) {
       const key = toIso(new Date(year, monthNumber - 1, day));
-      if (key < today && !entries[key]?.weather) missing.push(key);
+      if (key < today) days.push(key);
     }
-    return missing;
+    return days;
   }
 
-  private async retrievePastWeather(month: string): Promise<{ added: number; failed: boolean }> {
-    if (this.weatherBackfillRunning) return { added: 0, failed: true };
+  private pastWeatherCounts(month: string): { missing: number; existing: number } {
+    const days = this.pastWeatherDays(month);
+    const entries = this.entries();
+    const existing = days.filter(key => !!entries[key]?.weather).length;
+    return { missing: days.length - existing, existing };
+  }
+
+  private async retrievePastWeather(
+    month: string,
+    overwriteExisting: boolean,
+  ): Promise<{ added: number; updated: number; failed: boolean }> {
+    if (this.weatherBackfillRunning) return { added: 0, updated: 0, failed: true };
     const initialSettings = this.weatherService.settings();
     const initialRevision = this.weatherService.revision();
-    const missing = this.missingPastWeatherDays(month);
-    if (!initialSettings.enabled || !missing.length) return { added: 0, failed: false };
+    const days = this.pastWeatherDays(month);
+    const entries = this.entries();
+    const targets = overwriteExisting ? days : days.filter(key => !entries[key]?.weather);
+    if (!initialSettings.enabled || !targets.length) return { added: 0, updated: 0, failed: false };
 
     this.weatherBackfillRunning = true;
-    const allowedDays = new Set(missing);
+    const allowedDays = new Set(targets);
     const ranges: Array<{ from: string; to: string }> = [];
-    for (const key of missing) {
+    for (const key of targets) {
       const lastRange = ranges[ranges.length - 1];
       const nextAfterLast = lastRange ? parse(lastRange.to) : null;
       nextAfterLast?.setDate(nextAfterLast.getDate() + 1);
@@ -491,7 +509,7 @@ export class App implements AfterViewInit {
             range.to,
           );
           if (!this.isWeatherSettingsCurrent(initialRevision, initialSettings.location)) {
-            return { added: 0, failed: false };
+            return { added: 0, updated: 0, failed: false };
           }
           forecasts.push(...result.filter(([key]) => allowedDays.has(key)));
         } catch (error) {
@@ -502,9 +520,9 @@ export class App implements AfterViewInit {
       }
 
       if (!this.isWeatherSettingsCurrent(initialRevision, initialSettings.location)) {
-        return { added: 0, failed: false };
+        return { added: 0, updated: 0, failed: false };
       }
-      return { added: this.addPastWeather(forecasts), failed };
+      return { ...this.applyPastWeather(forecasts, overwriteExisting), failed };
     } finally {
       this.weatherBackfillRunning = false;
     }
@@ -521,21 +539,34 @@ export class App implements AfterViewInit {
       && current.location.longitude === location.longitude;
   }
 
-  private addPastWeather(forecasts: Array<[string, DayWeather]>): number {
+  private applyPastWeather(
+    forecasts: Array<[string, DayWeather]>,
+    overwriteExisting: boolean,
+  ): { added: number; updated: number } {
     const entries = this.entries();
-    const additions = forecasts.filter(([key]) => !entries[key]?.weather);
-    if (!additions.length) return 0;
+    const changes = forecasts.filter(([key, weather]) => {
+      const previous = entries[key]?.weather;
+      return !previous || (overwriteExisting && !sameWeather(previous, weather));
+    });
+    if (!changes.length) return { added: 0, updated: 0 };
 
-    this.weatherBackfillUndo = new Map(additions);
+    const undo = new Map<string, PastWeatherUndo>();
+    for (const [key, applied] of changes) {
+      undo.set(key, { previous: entries[key]?.weather, applied });
+    }
+    this.weatherBackfillUndo = undo;
     this.entries.update(current => {
       const next = { ...current };
-      for (const [key, weather] of additions) {
+      for (const [key, weather] of changes) {
         const existing = next[key] ?? { mood: null, themes: [], tasks: [] };
         next[key] = { ...existing, weather };
       }
       return next;
     });
-    return additions.length;
+    return {
+      added: changes.filter(([key]) => !entries[key]?.weather).length,
+      updated: changes.filter(([key]) => !!entries[key]?.weather).length,
+    };
   }
 
   private undoPastWeather(): void {
@@ -543,12 +574,12 @@ export class App implements AfterViewInit {
     const undo = this.weatherBackfillUndo;
     this.entries.update(current => {
       const next = { ...current };
-      for (const [key, weather] of undo) {
+      for (const [key, { previous, applied }] of undo) {
         const entry = next[key];
-        if (entry?.weather !== weather) continue;
-        const withoutWeather = { ...entry };
-        delete withoutWeather.weather;
-        const normalized = normalizeEntry(withoutWeather);
+        if (!entry?.weather || !sameWeather(entry.weather, applied)) continue;
+        const restored = { ...entry, ...(previous ? { weather: previous } : {}) };
+        if (!previous) delete restored.weather;
+        const normalized = normalizeEntry(restored);
         if (normalized) next[key] = normalized;
         else delete next[key];
       }

@@ -341,6 +341,74 @@ test('retrieves only consecutive missing past-weather ranges and can undo the ba
   expect(requestedRanges).toHaveLength(3);
 });
 
+test('overwrites a selected month weather while preserving day data and supporting undo', async ({ page }) => {
+  const originalWeather = { condition: 'cloudy', temperatureC: 3, location: 'Bucharest, Romania' };
+  const initialEntries = {
+    '2022-01-02': { mood: null, themes: [], tasks: [], weather: originalWeather },
+    '2022-01-03': {
+      mood: 'happy',
+      themes: ['Work'],
+      tasks: [{ text: 'Walk', color: 'green' }],
+      weather: originalWeather,
+    },
+    '2022-01-04': { mood: 'sad', themes: ['Outside'], tasks: [] },
+  };
+  const requestedRanges: Array<[string | null, string | null]> = [];
+  await page.addInitScript(({ savedEntries }) => {
+    localStorage.setItem('mood-tracker-entries', JSON.stringify(savedEntries));
+  }, { savedEntries: initialEntries });
+  await page.route('https://api.open-meteo.com/v1/forecast**', route => route.fulfill({
+    json: { daily: { time: [], temperature_2m_mean: [] } },
+  }));
+  await page.route('https://historical-forecast-api.open-meteo.com/v1/forecast**', async route => {
+    const url = new URL(route.request().url());
+    const from = url.searchParams.get('start_date');
+    const to = url.searchParams.get('end_date');
+    requestedRanges.push([from, to]);
+    const time = datesInRange(from!, to!);
+    await route.fulfill({
+      json: {
+        daily: {
+          time,
+          temperature_2m_mean: time.map(() => 30),
+          precipitation_sum: time.map(() => 0),
+          snowfall_sum: time.map(() => 0),
+          sunshine_duration: time.map(() => 30000),
+          daylight_duration: time.map(() => 40000),
+        },
+      },
+    });
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open settings' }).click();
+  await page.getByLabel('Month to retrieve').fill('2022-01');
+  await expect(page.getByText(/29 past days without weather/)).toBeVisible();
+  await expect(page.getByText(/2 with saved weather/)).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Overwrite existing weather for this month' }).check();
+  await page.getByRole('button', { name: 'Retrieve and overwrite month' }).click();
+  await expect(page.getByRole('status')).toContainText('Added weather for 29 days.');
+  await expect(page.getByRole('status')).toContainText('Updated weather for 2 days.');
+  expect(requestedRanges).toEqual([['2022-01-01', '2022-01-31']]);
+
+  let saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}'), 'mood-tracker-entries');
+  expect(saved['2022-01-02'].weather).toMatchObject({ temperatureC: 30, condition: 'heat' });
+  expect(saved['2022-01-03']).toMatchObject({
+    mood: 'happy',
+    themes: ['Work'],
+    tasks: [{ text: 'Walk', color: 'green' }],
+    weather: { temperatureC: 30, condition: 'heat' },
+  });
+  expect(Object.keys(saved).filter(key => key.startsWith('2022-01-') && saved[key].weather)).toHaveLength(31);
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}'), 'mood-tracker-entries');
+  expect(saved['2022-01-02'].weather).toEqual(originalWeather);
+  expect(saved['2022-01-03']).toEqual(initialEntries['2022-01-03']);
+  expect(saved['2022-01-04']).toEqual(initialEntries['2022-01-04']);
+  expect(Object.keys(saved).filter(key => key.startsWith('2022-01-') && saved[key].weather)).toHaveLength(2);
+});
+
 test('keeps successful ranges on failure and retry requests only remaining gaps', async ({ page }) => {
   const initialEntries = {
     '2022-01-02': {

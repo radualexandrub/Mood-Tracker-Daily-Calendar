@@ -3,8 +3,12 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Place, placeLabel, WeatherService } from '../weather';
 
 export interface SettingsDrawerData {
-  missingDays(month: string): string[];
-  retrievePastWeather(month: string): Promise<{ added: number; failed: boolean }>;
+  weatherCounts(month: string): { missing: number; existing: number };
+  retrievePastWeather(month: string, overwriteExisting: boolean): Promise<{
+    added: number;
+    updated: number;
+    failed: boolean;
+  }>;
   canUndoPastWeather(): boolean;
   undoPastWeather(): void;
 }
@@ -25,9 +29,12 @@ export class SettingsDrawer {
   protected readonly placeLabel = placeLabel;
   protected readonly currentMonth = dateKey(new Date()).slice(0, 7);
   protected readonly month = signal(this.currentMonth);
-  protected readonly missing = computed(() => this.data.missingDays(this.month()).length);
+  protected readonly weatherCounts = computed(() => this.data.weatherCounts(this.month()));
+  protected readonly missing = computed(() => this.weatherCounts().missing);
+  protected readonly existingWeather = computed(() => this.weatherCounts().existing);
+  protected readonly overwriteExisting = signal(false);
   protected readonly retrievingPastWeather = signal(false);
-  protected readonly pastWeatherResult = signal<{ added: number; failed: boolean } | null>(null);
+  protected readonly pastWeatherResult = signal<{ added: number; updated: number; failed: boolean } | null>(null);
   protected readonly canUndoPastWeather = () => this.data.canUndoPastWeather();
 
   protected readonly minimumMonth = '2022-01';
@@ -73,16 +80,22 @@ export class SettingsDrawer {
     this.pastWeatherResult.set(null);
   }
 
+  protected setOverwriteExisting(event: Event): void {
+    if (event.target instanceof HTMLInputElement) this.overwriteExisting.set(event.target.checked);
+    this.pastWeatherResult.set(null);
+  }
+
   protected async retrievePastWeather(): Promise<void> {
     if (this.retrievingPastWeather() || !this.weather.settings().enabled
-      || this.missing() === 0 || this.month() < this.minimumMonth) return;
+      || (this.missing() === 0 && (!this.overwriteExisting() || this.existingWeather() === 0))
+      || this.month() < this.minimumMonth) return;
     this.retrievingPastWeather.set(true);
     this.pastWeatherResult.set(null);
     try {
-      this.pastWeatherResult.set(await this.data.retrievePastWeather(this.month()));
+      this.pastWeatherResult.set(await this.data.retrievePastWeather(this.month(), this.overwriteExisting()));
     } catch (error) {
       console.error('Unable to retrieve past weather.', error);
-      this.pastWeatherResult.set({ added: 0, failed: true });
+      this.pastWeatherResult.set({ added: 0, updated: 0, failed: true });
     } finally {
       this.retrievingPastWeather.set(false);
     }
