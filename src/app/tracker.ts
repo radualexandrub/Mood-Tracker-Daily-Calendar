@@ -58,7 +58,7 @@ export const MAX_TASKS = 4;
 export const MAX_THEMES = 4;
 
 /** Maximum stored character lengths for task and theme text. */
-export const TASK_MAX_LENGTH = 64;
+export const TASK_MAX_LENGTH = 128;
 export const THEME_MAX_LENGTH = 32;
 
 /** Inclusive bounds for year navigation and the restored selected year. */

@@ -113,3 +113,59 @@ test('shares four tasks and continues to accept older three-task links', async (
   expect(entries['2026-01-04'].tasks).toHaveLength(4);
   expect(entries['2026-01-05'].tasks).toHaveLength(3);
 });
+
+test('preserves 128-character tasks through editing, export, import, and URL sharing', async ({ page }) => {
+  const taskText = 'A'.repeat(128);
+  await page.goto('/');
+  await page.locator('.cal td.today').click();
+  const taskInput = page.getByRole('textbox', { name: 'Task 1' });
+  await expect(taskInput).toHaveAttribute('maxlength', '128');
+  await taskInput.fill(taskText);
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('mood-tracker-entries') ?? '{}'));
+  const savedDate = Object.keys(saved).find(date => saved[date].tasks[0]?.text);
+  expect(saved[savedDate].tasks[0].text).toBe(taskText);
+
+  const jsonDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'JSON Export' }).click();
+  const jsonPath = await (await jsonDownload).path();
+  expect(jsonPath).not.toBeNull();
+  const json = JSON.parse(await readFile(jsonPath!, 'utf8'));
+  expect(json.entries[savedDate].tasks[0].text).toBe(taskText);
+
+  const csvDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'CSV Export' }).click();
+  const csvPath = await (await csvDownload).path();
+  expect(csvPath).not.toBeNull();
+  expect(await readFile(csvPath!, 'utf8')).toContain(taskText);
+
+  await importFile(page, 'long-task.json', 'application/json', JSON.stringify({
+    appId: 'mood-tracker-calendar',
+    version: 1,
+    entries: {
+      '2026-01-01': { mood: null, themes: [], tasks: [{ text: taskText, color: 'default' }] },
+    },
+  }));
+  await importFile(
+    page,
+    'long-task.csv',
+    'text/csv',
+    `date,mood,theme_1,theme_2,theme_3,theme_4,task_1,task_2,task_3,task_4\n2026-01-02,,,,,,${taskText},,,`,
+  );
+  const imported = await page.evaluate(() => JSON.parse(localStorage.getItem('mood-tracker-entries') ?? '{}'));
+  expect(imported['2026-01-01'].tasks[0].text).toBe(taskText);
+  expect(imported['2026-01-02'].tasks[0].text).toBe(taskText);
+
+  await page.getByRole('button', { name: 'Generate link' }).click();
+  const shareUrl = await page.locator('.share-url').textContent();
+  expect(shareUrl).toContain(encodeURIComponent(taskText));
+
+  await page.evaluate(() => localStorage.removeItem('mood-tracker-entries'));
+  await page.goto(shareUrl!);
+  const sharedDialog = page.getByRole('dialog');
+  await expect(sharedDialog).toContainText(taskText);
+  await sharedDialog.getByRole('button', { name: 'Import', exact: true }).click();
+  const shared = await page.evaluate(() => JSON.parse(localStorage.getItem('mood-tracker-entries') ?? '{}'));
+  expect(shared[savedDate].tasks[0].text).toBe(taskText);
+});
