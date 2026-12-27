@@ -49,6 +49,29 @@ svg {
   stroke: var(--surface);
   stroke-width: 1.5;
 }
+.weather-line {
+  stroke: var(--weather-chart-color);
+}
+.weather-dot {
+  fill: var(--weather-chart-color);
+}
+.weather-bar {
+  fill: var(--weather-chart-color);
+}
+.weather-legend-item {
+  color: var(--weather-chart-color);
+}
+.weather-legend-swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 2px;
+  background: currentColor;
+}
+[data-weather='sunny'] { --weather-chart-color: var(--task-yellow); }
+[data-weather='cloudy'] { --weather-chart-color: var(--muted); }
+[data-weather='rainy'] { --weather-chart-color: hsl(210 55% 52%); }
+[data-weather='snowy'] { --weather-chart-color: hsl(195 60% 55%); }
+[data-weather='heat'] { --weather-chart-color: var(--task-red); }
 .hit {
   fill: transparent;
 }

@@ -1,5 +1,5 @@
 @if (empty()) {
-  <p class="empty">No moods logged for this period yet.</p>
+  <p class="empty">{{ emptyMessage() }}</p>
 } @else {
   <div class="scroll">
     <div class="chart-content" [style.width.px]="view().width">
@@ -12,11 +12,13 @@
         }
 
         @if (kind() === 'lines') {
-          @for (line of view().lines; track line.mood) {
-            <g [attr.data-mood]="line.mood">
-              <polyline class="line" [attr.points]="line.points" />
+          @for (line of view().lines; track line.series.key) {
+            <g [attr.data-mood]="line.series.type === 'mood' ? line.series.key : null"
+               [attr.data-weather]="line.series.type === 'weather' ? line.series.key : null">
+              <polyline class="line" [class.weather-line]="line.series.type === 'weather'" [attr.points]="line.points" />
               @for (d of line.dots; track $index) {
-                <circle class="dot" r="4" [attr.cx]="d.x" [attr.cy]="d.y" />
+                <circle class="dot" [class.weather-dot]="line.series.type === 'weather'"
+                        r="4" [attr.cx]="d.x" [attr.cy]="d.y" />
               }
             </g>
           }
@@ -26,8 +28,11 @@
           <g>
             <title>{{ g.tooltipLines.join('\n') }}</title>
             @if (kind() === 'bars') {
-              @for (b of g.bars; track b.mood) {
-                <rect class="bar" [attr.data-mood]="b.mood" [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.width" [attr.height]="b.height" />
+              @for (b of g.bars; track b.seriesKey) {
+                <rect class="bar" [class.weather-bar]="b.seriesType === 'weather'"
+                      [attr.data-mood]="b.seriesType === 'mood' ? b.seriesKey : null"
+                      [attr.data-weather]="b.seriesType === 'weather' ? b.seriesKey : null"
+                      [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.width" [attr.height]="b.height" />
                 @if (view().showValues) {
                   <text class="value" text-anchor="middle" [attr.x]="b.x + b.width / 2" [attr.y]="b.y - 3">{{ b.value }}</text>
                 }
@@ -43,18 +48,29 @@
         @for (g of view().groups; track g.key; let i = $index) {
           <div class="tooltip-cell" [style.width.px]="view().slot">
             <app-theme-counts-tooltip [tooltipId]="idPrefix() + '-category-' + i"
-                                      [triggerLabel]="'Show mood counts for ' + g.label"
+                                      [triggerLabel]="'Show ' + (series()[0].type === 'weather' ? 'weather' : 'mood')
+                                        + ' counts for ' + g.label"
                                       [lines]="g.tooltipLines"
-                                      emptyMessage="No moods logged in this category" />
+                                      [emptyMessage]="series()[0].type === 'weather'
+                                        ? 'No weather saved in this category'
+                                        : 'No moods logged in this category'" />
           </div>
         }
       </div>
     </div>
   </div>
   <ul class="legend">
-    @for (m of moods; track m.id) {
-      <li [attr.data-mood]="m.id"><app-mood-face [mood]="m.id" /> {{ m.label }}</li>
+    @for (item of series(); track item.key) {
+      @if (item.type === 'mood') {
+        <li [attr.data-mood]="item.key">
+          <app-mood-face [mood]="item.key" /> {{ item.label }}
+        </li>
+      } @else {
+        <li class="weather-legend-item" [attr.data-weather]="item.key">
+          <span class="weather-legend-swatch" aria-hidden="true"></span> {{ item.label }}
+        </li>
+      }
     }
-    <li class="unit">Y axis: number of days</li>
+    <li class="unit">Y axis: {{ yAxisLabel() }}</li>
   </ul>
 }

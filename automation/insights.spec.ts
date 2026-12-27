@@ -60,6 +60,71 @@ test('orders weekday counts from Monday to Sunday', async ({ page }) => {
   await expect(page.getByRole('tooltip')).toContainText('Sad: 1');
 });
 
+test('shows weather condition counts across the year', async ({ page }) => {
+  const weatherEntries = {
+    '2026-01-05': { mood: 'happy', themes: [], tasks: [], weather: { condition: 'sunny', temperatureC: 8, location: 'Test' } },
+    '2026-01-06': { mood: null, themes: [], tasks: [], weather: { condition: 'cloudy', temperatureC: 7, location: 'Test' } },
+    '2026-01-07': { mood: 'sad', themes: [], tasks: [], weather: { condition: 'rainy', temperatureC: 6, location: 'Test' } },
+    '2026-01-08': { mood: 'angry', themes: [], tasks: [], weather: { condition: 'snowy', temperatureC: 0, location: 'Test' } },
+    '2026-01-09': { mood: 'neutral', themes: [], tasks: [], weather: { condition: 'heat', temperatureC: 38, location: 'Test' } },
+    '2026-02-01': { mood: null, themes: [], tasks: [], weather: { condition: 'sunny', temperatureC: 10, location: 'Test' } },
+  };
+  await page.addInitScript(saved => {
+    localStorage.setItem('mood-tracker-entries', JSON.stringify(saved));
+  }, weatherEntries);
+  await page.reload();
+
+  await page.getByRole('tab', { name: 'Weather overview' }).click();
+  await expect(page.locator('.chart')).toContainText('Weather overview, 2026');
+  await expect(page.locator('app-mood-chart svg polyline')).toHaveCount(5);
+  await expect(page.locator('app-mood-chart .x-label')).toHaveText([
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ]);
+  await page.getByRole('button', { name: 'Show weather counts for Jan' }).click();
+  const tooltip = page.getByRole('tooltip');
+  await expect(tooltip).toContainText('Jan: 5 days');
+  await expect(tooltip).toContainText('Sunny: 1');
+  await expect(tooltip).toContainText('Cloudy: 1');
+  await expect(tooltip).toContainText('Rainy: 1');
+  await expect(tooltip).toContainText('Snowy: 1');
+  await expect(tooltip).toContainText('Heat: 1');
+
+  await page.getByRole('button', { name: 'Show weather counts for Feb' }).click();
+  await expect(page.getByRole('tooltip')).toContainText('Feb: 1 day');
+  await expect(page.getByRole('tooltip')).toContainText('Sunny: 1');
+});
+
+test('shows mood counts for each weather condition across the selected year', async ({ page }) => {
+  const weatherEntries = {
+    '2026-01-05': { mood: 'happy', themes: [], tasks: [], weather: { condition: 'sunny', temperatureC: 8, location: 'Test' } },
+    '2026-01-06': { mood: 'happy', themes: [], tasks: [], weather: { condition: 'sunny', temperatureC: 9, location: 'Test' } },
+    '2026-01-07': { mood: 'sad', themes: [], tasks: [], weather: { condition: 'cloudy', temperatureC: 7, location: 'Test' } },
+    '2026-01-08': { mood: 'angry', themes: [], tasks: [], weather: { condition: 'rainy', temperatureC: 6, location: 'Test' } },
+    '2026-01-09': { mood: 'neutral', themes: [], tasks: [], weather: { condition: 'snowy', temperatureC: 0, location: 'Test' } },
+    '2026-01-10': { mood: 'happy', themes: [], tasks: [], weather: { condition: 'heat', temperatureC: 38, location: 'Test' } },
+    '2026-02-01': { mood: 'sad', themes: [], tasks: [], weather: { condition: 'rainy', temperatureC: 6, location: 'Test' } },
+  };
+  await page.addInitScript(saved => {
+    localStorage.setItem('mood-tracker-entries', JSON.stringify(saved));
+  }, weatherEntries);
+  await page.reload();
+
+  await page.getByRole('tab', { name: 'Moods by weather' }).click();
+  const chart = page.locator('.chart').first();
+  await expect(chart).toContainText('Moods by weather, 2026');
+  await expect(chart.locator('.chart-controls .picker')).toHaveCount(0);
+  await expect(chart.locator('.x-label')).toHaveText(['Sunny', 'Cloudy', 'Rainy', 'Snowy', 'Heat']);
+
+  await page.getByRole('button', { name: 'Show mood counts for Sunny' }).click();
+  await expect(page.getByRole('tooltip')).toContainText('Sunny: 2 days');
+  await expect(page.getByRole('tooltip')).toContainText('Happy: 2');
+  await expect(page.getByRole('tooltip')).toContainText('Sad: 0');
+
+  await page.getByRole('button', { name: 'Show mood counts for Rainy' }).click();
+  await expect(page.getByRole('tooltip')).toContainText('Angry: 1');
+  await expect(page.getByRole('tooltip')).toContainText('Sad: 1');
+});
+
 test('adding a mood from the calendar updates the insights', async ({ page }) => {
   const sixthDay = page.locator('.cal td.clickable')
     .filter({ has: page.locator('.day .n', { hasText: /^6$/ }) })

@@ -14,6 +14,10 @@
       <figure class="chart">
         <figcaption>{{ chart.title }}</figcaption>
         <app-mood-chart [categories]="chart.categories" [kind]="chart.kind" [label]="chart.title"
+                        [series]="chart.series"
+                        [emptyMessage]="chart.series[0].type === 'weather'
+                          ? 'No weather data saved for this year yet.'
+                          : 'No moods logged for this period yet.'"
                         [idPrefix]="'insight-chart-' + i" [yMax]="sharedMax()" [compact]="comparing()" />
         @if (usesMonth(i) || i > 0) {
           <div class="chart-controls">

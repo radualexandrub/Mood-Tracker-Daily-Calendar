@@ -22,7 +22,7 @@ Built with Angular 20 and Angular CDK (dialog). Node.js version 24.
 - **Continuous year calendar**: one scrollable grid of Monday-to-Sunday weeks, with no gaps in the day numbering when a month ends. Months alternate between two slightly different backgrounds, the first and last day of each month carry a small label, and the weekday header stays pinned while you scroll.
 - **Month banners**: each month starts with a banner showing how many days are logged and how many days had each mood.
 - **Year navigation**: previous / next year buttons. The app remembers your last selected year.
-- **Insights**: explore mood trends across the year, by theme for a selected month or the whole year, and by weekday. Compare two charts at once with independent chart, year, and month controls; matching chart types share a scale.
+- **Insights**: explore mood trends across the year, by theme for a selected month or the whole year, and by weekday. Weather overview counts saved sunny, cloudy, rainy, snowy and heat days by month; Moods by weather groups the selected year's mood counts by each weather condition. Compare two charts at once with independent chart, year, and month controls; matching chart types share a scale.
 - **Dark theme and accent color**: toggles in the footer.
 - **Responsive**: works on desktop and mobile.
 
