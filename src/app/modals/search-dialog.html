@@ -1,0 +1,77 @@
+<app-modal heading="Search your days" (closed)="close()">
+  <div class="search-row">
+    <input id="search-input" type="search" autocomplete="off" aria-label="Search tasks and themes"
+           placeholder="Search tasks and themes" [value]="criteria().query"
+           (input)="update({ query: $any($event.target).value })" (keydown.enter)="openFirst()">
+    <select aria-label="Year" (change)="setYear($any($event.target).value)">
+      <option value="" [selected]="criteria().year === null">All years</option>
+      @for (year of years; track year) {
+        <option [value]="year" [selected]="criteria().year === year">{{ year }}</option>
+      }
+    </select>
+  </div>
+
+  <details class="filters" [open]="filtersOpen">
+    <summary>Filter by mood or theme</summary>
+    <div class="chips" role="group" aria-label="Moods">
+      @for (mood of moods; track mood.id) {
+        <button type="button" class="chip" [attr.data-mood]="mood.id"
+                [class.selected]="criteria().moods.includes(mood.id)"
+                [attr.aria-pressed]="criteria().moods.includes(mood.id)" (click)="toggleMood(mood.id)">
+          <app-mood-face [mood]="mood.id" /> {{ mood.label }}
+        </button>
+      }
+    </div>
+    <div class="chips" role="group" aria-label="Themes">
+      @for (theme of themeOptions; track theme) {
+        <button type="button" class="chip" [class.selected]="criteria().themes.includes(theme)"
+                [attr.aria-pressed]="criteria().themes.includes(theme)" (click)="toggleTheme(theme)">{{ theme }}</button>
+      }
+    </div>
+  </details>
+
+  @if (!active()) {
+    <p class="hint">Type at least 2 characters or choose a filter.</p>
+  } @else {
+    <p class="summary" role="status">
+      <strong>{{ hits().length }}</strong> {{ hits().length === 1 ? 'day' : 'days' }} found
+      @for (mood of moodSummary(); track mood.id) {
+        <span class="count" [attr.data-mood]="mood.id" [title]="mood.label">
+          <app-mood-face [mood]="mood.id" /> {{ mood.count }}
+        </span>
+      }
+    </p>
+    @if (hits().length) {
+      <ul class="results">
+        @for (row of rows(); track row.iso) {
+          <li>
+            <button type="button" class="result" (click)="open(row.iso)">
+              <span class="date" [attr.data-mood]="row.mood">
+                @if (row.mood; as mood) { <app-mood-face [mood]="mood" /> }
+                {{ row.date }}
+              </span>
+              @if (row.themes.length) {
+                <span class="themes">
+                  @for (theme of row.themes; track $index) {
+                    <span class="tag">@for (part of theme; track $index) {@if (part.match) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}</span>
+                  }
+                </span>
+              }
+              @for (task of row.tasks; track $index) {
+                <span class="task" [attr.data-color]="task.color">@for (part of task.parts; track $index) {@if (part.match) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}</span>
+              }
+            </button>
+          </li>
+        }
+      </ul>
+      @if (hasMore()) {
+        <button type="button" class="more" (click)="showMore()">Show more</button>
+      }
+    } @else {
+      <p class="hint">No days match your search.</p>
+    }
+  }
+
+  <button modal-actions type="button" class="secondary" (click)="reset()">Reset</button>
+  <button modal-actions type="button" class="secondary" (click)="close()">Close</button>
+</app-modal>

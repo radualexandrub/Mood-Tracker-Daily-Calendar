@@ -1,0 +1,59 @@
+:host { display: block; }
+.search-row { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+input,
+select {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+input { flex: 1 1 auto; min-width: 0; }
+.filters { margin-top: 0.6rem; font-size: 0.85rem; }
+summary { color: var(--primary); cursor: pointer; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-control);
+  color: var(--text);
+}
+.chip.selected { border-color: var(--primary); background: var(--primary); color: var(--font-opposite-color); }
+.chip app-mood-face,
+.count app-mood-face,
+.date app-mood-face { width: 1.1rem; height: 1.1rem; color: var(--mood); }
+.hint { color: var(--muted); font-size: 0.9rem; }
+.summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; margin: 0.75rem 0 0.5rem; font-size: 0.9rem; }
+.count { display: inline-flex; align-items: center; gap: 0.25rem; }
+.results { margin: 0; padding: 0; list-style: none; }
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.5rem 0.4rem;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.result:hover { background: var(--surface-control); }
+.result:focus-visible { outline-offset: -3px; }
+.date { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 600; }
+.themes { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.tag { padding: 0 0.4rem; border-radius: 4px; background: var(--primary-soft); font-size: 0.75rem; }
+.task { color: var(--task-color); font-size: 0.85rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+mark { border-radius: 2px; background: color-mix(in srgb, var(--mood-neutral) 45%, transparent); color: inherit; }
+.more,
+.secondary { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
+.more { display: block; margin: 0.75rem auto 0; padding: 0.35rem 1rem; }
+.secondary { padding: 0.5rem 1.2rem; }
+.secondary:hover,
+.more:hover { background: var(--surface-control); }

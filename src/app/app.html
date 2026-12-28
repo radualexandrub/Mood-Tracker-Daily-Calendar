@@ -9,15 +9,25 @@
          [attr.aria-valuenow]="logged()" aria-valuemin="0" [attr.aria-valuemax]="daysInYear()">
       <div class="fill" [style.width.%]="percentLogged()"></div>
     </div>
-    <div class="top-bar-year-nav" role="group" aria-label="Change calendar year">
-      <button type="button" aria-label="Previous year" title="Previous year"
-              [disabled]="!canGoBack()" (click)="changeYear(-1)">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" /></svg>
+    <div class="top-bar-actions">
+      <button type="button"
+        class="search-button"
+        aria-label="Search" title="Search (Ctrl/⌘ + K)"
+        (click)="openSearch()">
+        <svg viewBox="0 0 512 512" aria-hidden="true" focusable="false">
+          <path fill="currentColor" d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376C296.3 401.1 253.9 416 208 416 93.1 416 0 322.9 0 208S93.1 0 208 0 416 93.1 416 208zM208 352a144 144 0 1 0 0-288 144 144 0 0 0 0 288z" />
+        </svg>
       </button>
-      <button type="button" aria-label="Next year" title="Next year"
-              [disabled]="!canGoForward()" (click)="changeYear(1)">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" /></svg>
-      </button>
+      <div class="top-bar-year-nav" role="group" aria-label="Change calendar year">
+        <button type="button" aria-label="Previous year" title="Previous year"
+                [disabled]="!canGoBack()" (click)="changeYear(-1)">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" /></svg>
+        </button>
+        <button type="button" aria-label="Next year" title="Next year"
+                [disabled]="!canGoForward()" (click)="changeYear(1)">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" /></svg>
+        </button>
+      </div>
     </div>
   </div>
 </div>
@@ -92,7 +102,8 @@
               @for (c of row.cells ?? []; track c.iso) {
                 <td [class.weekend]="c.weekend" [class.odd]="c.odd" [class.out]="!c.inYear"
                     [class.today]="c.iso === todayIso()" [class.selected]="selected().has(c.iso)"
-                    [class.clickable]="c.inYear" [attr.data-mood]="c.mood"
+                    [class.clickable]="c.inYear" [class.found]="highlighted() === c.iso"
+                    [attr.id]="c.inYear ? 'day-' + c.iso : null" [attr.data-mood]="c.mood"
                     [attr.tabindex]="c.inYear ? 0 : null"
                     (click)="onCellClick(c, $event)" (keydown.enter)="onCellKey(c, $event)" (keydown.space)="onCellKey(c, $event)">
                   @if (c.mood; as mood) {

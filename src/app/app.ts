@@ -1,7 +1,9 @@
 // src/app/app.ts: Main application component
 import { Dialog } from '@angular/cdk/dialog';
 import { Overlay } from '@angular/cdk/overlay';
-import { AfterViewInit, Component, ElementRef, HostListener, computed, effect, inject, signal } from '@angular/core';
+import {
+  AfterViewInit, Component, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, signal,
+} from '@angular/core';
 import { DayDialog, DayDialogData } from './modals/day-dialog';
 import { Footer } from './footer';
 import { ImportDialog, ImportDialogData, ImportDialogResult } from './modals/import-dialog';
@@ -11,6 +13,8 @@ import { Insights } from './insights';
 import { MoodFace } from './mood-face';
 import { ThemeCountsTooltip } from './theme-counts-tooltip';
 import { SettingsDrawer, SettingsDrawerData } from './modals/settings-drawer';
+import { SearchDialog, SearchDialogData } from './modals/search-dialog';
+import { NO_CRITERIA, SearchCriteria } from './search';
 import { Place, WeatherService, placeLabel } from './weather';
 import { WeatherTooltip } from './weather-tooltip';
 import {
@@ -260,9 +264,13 @@ export class App implements AfterViewInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly dialog = inject(Dialog);
   private readonly overlay = inject(Overlay);
+  private readonly injector = inject(Injector);
   protected readonly weatherService = inject(WeatherService);
   private readonly weatherRequests = new Map<string, Promise<void>>();
 
+  private readonly searchCriteria = signal<SearchCriteria>({ ...NO_CRITERIA });
+  readonly highlighted = signal<string | null>(null);
+  private highlightTimer?: ReturnType<typeof setTimeout>;
   readonly moods = MOODS;
   readonly maxThemes = MAX_THEMES;
   readonly maxTasks = MAX_TASKS;
@@ -282,6 +290,42 @@ export class App implements AfterViewInit {
   /** Previous data is retained for one-step undo after a bulk edit. */
   readonly bulkResult = signal<{ message: string; previous: Record<string, DayEntry> } | null>(null);
   private anchor: string | null = null;
+
+  /** Opens global search from the Ctrl/⌘ + K shortcut */
+  @HostListener('window:keydown', ['$event'])
+  onSearchShortcut(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      this.openSearch();
+    }
+  }
+
+  /** Opens search modal and navigates to a selected result when the dialog closes */
+  openSearch(): void {
+    if (this.dialog.openDialogs.length) return;
+    const ref = this.dialog.open<string, SearchDialogData>(SearchDialog, {
+      ...modalConfig<SearchDialogData>({ entries: this.entries(), criteria: this.searchCriteria }),
+      autoFocus: '#search-input',
+    });
+    ref.closed.subscribe(iso => {
+      if (iso) this.jumpToDay(iso);
+    });
+  }
+
+  /** Search result selection switches to the result's year, 
+   * then scrolls to and highlights its calendar day */
+  private jumpToDay(iso: string): void {
+    const year = Number(iso.slice(0, 4));
+    if (year !== this.year()) this.year.set(year);
+    this.highlighted.set(iso);
+    clearTimeout(this.highlightTimer);
+    this.highlightTimer = setTimeout(() => this.highlighted.set(null), 3000);
+    afterNextRender(() => {
+      const cell = document.getElementById('day-' + iso);
+      cell?.focus({ preventScroll: true });
+      cell?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, { injector: this.injector });
+  }
 
   /** Single source of truth for all saved days; every write is normalized before updating it */
   private readonly entries = signal<Record<string, DayEntry>>(loadEntries());

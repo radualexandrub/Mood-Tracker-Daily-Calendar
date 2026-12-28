@@ -92,14 +92,21 @@
   background: var(--font-opposite-color);
   transition: width 0.25s;
 }
-.top-bar-year-nav {
+.top-bar-actions {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   gap: 0.35rem;
   margin-left: auto;
 }
-.top-bar-year-nav button {
+.top-bar-year-nav {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.35rem;
+}
+.top-bar-year-nav button,
+.top-bar-actions > button.search-button {
   display: grid;
   width: 1.5rem;
   height: 1.5rem;
@@ -110,7 +117,8 @@
   background: color-mix(in srgb, var(--font-opposite-color) 12%, transparent);
   color: inherit;
 }
-.top-bar-year-nav button:hover:not(:disabled) {
+.top-bar-year-nav button:hover:not(:disabled),
+.top-bar-actions > button.search-button:hover {
   background: color-mix(in srgb, var(--font-opposite-color) 22%, transparent);
 }
 .top-bar-year-nav button:disabled {
@@ -125,6 +133,11 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2.5;
+}
+.top-bar-actions > button.search-button svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* Page content - Main Container */
@@ -291,6 +304,18 @@ table {
 }
 .cal td.today {
   box-shadow: inset 0 0 0 2px var(--primary);
+}
+/* Found and selected search result cell will have pulsating highlight */
+.cal td.found {
+  outline: 3px solid var(--primary);
+  outline-offset: -3px;
+  animation: found-pulse 0.75s ease-in-out 4;
+}
+@keyframes found-pulse {
+  50% { outline-color: var(--mood-neutral); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cal td.found { animation: none; }
 }
 @media (hover: hover) {
   .cal td.clickable:hover {
