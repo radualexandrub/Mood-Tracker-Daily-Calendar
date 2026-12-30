@@ -146,6 +146,9 @@
   <section class="export">
     <h2>Save your logged days locally</h2>
     <p class="hint">Download your logged days, or restore them from a JSON or CSV export.</p>
+    @if (lastJsonExport(); as lastExport) {
+      <p class="hint" role="status">Last JSON export: {{ lastExport }}.</p>
+    }
     <div class="actions">
       <button type="button" (click)="exportJson()">JSON Export</button>
       <button type="button" (click)="exportCsv()">CSV Export</button>

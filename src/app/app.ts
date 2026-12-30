@@ -31,6 +31,7 @@ const WEEKDAY_HEADERS = [
 /** All saved days share one localStorage key, keyed by ISO date: { "2026-03-14": DayEntry, ... } */
 const ENTRIES_KEY = 'mood-tracker-entries';
 const YEAR_KEY = 'mood-tracker-selected-year';
+const LAST_JSON_EXPORT_KEY = 'mood-tracker-last-json-export';
 const CSV_SEPARATOR = ',';
 const SHARE_YEAR_PARAM = 'y';
 const SHARE_MONTH_PARAM = 'm';
@@ -222,6 +223,28 @@ function initialYearSelected(): number {
   return Math.min(MAX_YEAR, Math.max(MIN_YEAR, current));
 }
 
+/** Loads the last JSON export timestamp and formats it for the export section. */
+function loadLastJsonExport(): string | null {
+  try {
+    const saved = localStorage.getItem(LAST_JSON_EXPORT_KEY);
+    if (!saved) return null;
+    const date = new Date(saved);
+    return Number.isNaN(date.getTime()) ? null : lastJsonExportLabel(date);
+  } catch { /* storage unavailable */ }
+  return null;
+}
+
+function lastJsonExportLabel(date: Date): string {
+  const today = new Date();
+  const dateDay = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const todayDay = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const daysAgo = Math.floor((todayDay - dateDay) / 86_400_000);
+  const dateLabel = date.toLocaleDateString(undefined, {
+    weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+  });
+  return `${daysAgo} ${daysAgo === 1 ? 'day' : 'days'} ago on ${dateLabel}`;
+}
+
 /** One line with everything saved for a day, used as the cell tooltip */
 function describe(entry?: DayEntry): string {
   if (!entry || !hasLoggedData(entry)) return 'Click to add mood, themes and tasks';
@@ -335,6 +358,7 @@ export class App implements AfterViewInit {
   readonly entriesView = this.entries.asReadonly();
   readonly showBackToTop = signal(false);
   readonly importStatus = signal('');
+  readonly lastJsonExport = signal(loadLastJsonExport());
   // The shared import is only read once at startup, then cleared after the user imports it or closes the dialog
   readonly sharedImport = signal<SharedImport | null>(null);
   readonly shareVisible = signal(false);
@@ -644,6 +668,13 @@ export class App implements AfterViewInit {
       JSON.stringify(data, null, 2),
       'application/json;charset=utf-8',
     );
+    const exportedAt = new Date();
+    this.lastJsonExport.set(lastJsonExportLabel(exportedAt));
+    try {
+      localStorage.setItem(LAST_JSON_EXPORT_KEY, exportedAt.toISOString());
+    } catch (error) {
+      console.error('Unable to save the last JSON export date.', error);
+    }
   }
 
   /** Downloads all saved days as a CSV 
