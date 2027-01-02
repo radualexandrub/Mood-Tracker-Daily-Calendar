@@ -20,6 +20,10 @@ export class Footer implements OnInit {
   readonly faPaintBrush = faPaintBrush;
   accentColor = 'hsl(150, 28%, 24%)'; // Default accent color
 
+  getCurrentYear(): number {
+    return new Date().getFullYear();
+  }
+
   openAppsFromAuthor(event: MouseEvent): void {
     event.preventDefault();
     this.dialog.open(AppsFromAuthorDialog, {
